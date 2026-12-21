@@ -6,6 +6,8 @@ const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const CSV = require('./csv.js');
 const Core = require('./core.js');
+const Order = require('./order.js');
+const python = process.platform === 'win32' ? 'python' : 'python3';
 
 function example(kind, file = kind) {
   return CSV.parse(kind, readFileSync(join(__dirname, 'examples', file + '.csv'), 'utf8'));
@@ -13,7 +15,8 @@ function example(kind, file = kind) {
 
 const awards = example('awards');
 const correct = example('batch', 'correct');
-const fixed = Core.repair(Core.join(awards, example('directory')), example('approvals'));
+const report = Core.join(awards, example('directory'));
+const fixed = Core.repair(report, example('approvals'));
 assert.deepEqual(CSV.parse('batch', fixed.csv), correct, 'Repair differs from examples/correct.csv');
 assert.equal(correct.length, 6);
 const sum = rows => rows.reduce((n, row) => n + row.amount_usd, 0);
@@ -81,7 +84,6 @@ function run(name, candidates) {
     })) awardsPass++;
   }
 
-  const python = process.platform === 'win32' ? 'python' : 'python3';
   const args = ['-B', join(__dirname, 'check_experiments.py')];
   const input = JSON.stringify([...files]);
   const verdicts = JSON.parse(execFileSync(python, args, {input, encoding: 'utf8'}));
@@ -102,3 +104,20 @@ for (const [name, candidates, expected] of groups) {
 console.log('Totals = count and sum. Awards adds one row per award, correct winner and amount.');
 console.log('Full adds destination. Both verifiers reject the header-only batch.');
 console.log('PASS: all ' + tested + ' verdicts and affected award IDs agree.');
+
+const {cases, witness, ...sql} = JSON.parse(execFileSync(python,
+  ['-B', join(__dirname, 'order_probe.py'), '--json'], {encoding: 'utf8'}));
+const stats = Order.census(report, fixed, (directory, first, approved) => {
+  const key = directory.map(row => row.line).join(',');
+  const aliases = [first, approved].map(batch => batch.map(row => row.payout_alias));
+  assert.deepEqual(aliases, cases[key], 'SQLite and JS disagree for directory lines ' + key);
+  delete cases[key];
+});
+assert.deepEqual(cases, {});
+assert.deepEqual(stats, sql);
+assert.equal(stats.orders, 720);
+assert.equal(stats.first_failed, 540);
+assert.equal(stats.approved_passed, stats.orders);
+console.log('Directory orders | JS and SQLite agree on every destination for both policies.');
+console.log(`First match: ${stats.first_failed}/${stats.orders} fail. Approval: ${stats.approved_passed}/${stats.orders} pass.`);
+console.log(`${witness.award_id} changes from ${witness.first} to ${witness.first_swapped} when only directory line order changes.`);
