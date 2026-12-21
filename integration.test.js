@@ -61,12 +61,20 @@ test('Python detects a deletion, a duplicate, a penny edit and a destination swa
 test('both implementations preserve quoted Unicode aliases and leading zeros', t => {
   const sources = {
     awards: '\uFEFFwinner_id,award_id,amount_usd\r\n01,01,0.01\r\n01,1,0.01\r\n',
-    directory: 'winner_id,payout_alias\r\n01,"雪, ""oak"""\r\n',
+    directory: 'winner_id,payout_alias\r\n01,"雪, ""oak"" 👩\u200d💻"\r\n',
     approvals: 'winner_id,approved_alias,reference\n'
   };
   const fixed = repair(sources);
   checkCLI(t, sources, fixed.csv, 0, '$0.02');
   checkCLI(t, sources, fixed.csv.replace('01,01,', '01,1,'), 1, 'winner_id');
+});
+
+test('both readers reject invisible approvals, hidden formula prefixes and directional controls', t => {
+  for (const [field, value] of [['OK-101', '\u200b'], ['elm', '\u200d'], ['elm', '\u2060=1'], ['elm', 'e\u202elm']]) {
+    const sources = { ...sample, approvals: sample.approvals.replace(field, value) };
+    assert.throws(() => repair(sources), /approvals.csv line 2/);
+    checkCLI(t, sources, example('correct'), 2, 'approvals line 2');
+  }
 });
 
 test('invalid approvals, malformed batches and excessive joins are input errors', t => {

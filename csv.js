@@ -51,6 +51,8 @@
     if (!value || value.trim() !== value || /[\x00-\x1f\x7f-\x9f]/.test(value)) {
       fail(key + ' must be nonempty without outer whitespace or control characters.');
     }
+    if (/^[\p{Default_Ignorable_Code_Point}\u2800]/u.test(value)) fail(key + ' must start with a visible character.');
+    if (/\p{Bidi_Control}/u.test(value)) fail(key + ' contains a bidirectional control character.');
     if (/^[=+@-]/.test(value)) fail(key + ' cannot start with =, +, - or @.');
     if (value.length > 256 || [...value].length > 128) fail(key + ' exceeds 128 characters.');
     return value;

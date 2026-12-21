@@ -15,6 +15,12 @@ COLUMNS = {
 }
 MAX_BYTES = 4 * 1024 * 1024
 MAX_BATCH = 20_000
+INVISIBLE_PREFIX = re.compile(
+    r"[\u00ad\u034f\u061c\u115f-\u1160\u17b4-\u17b5\u180b-\u180f\u200b-\u200f\u202a-\u202e"
+    r"\u2060-\u206f\u2800\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff0-\ufff8"
+    r"\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0000-\U000e0fff]"
+)
+BIDI_CONTROL = re.compile(r"[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]")
 csv.field_size_limit(MAX_BYTES)
 
 
@@ -78,7 +84,11 @@ def read_table(kind, path):
                     row[key] = cents(value)
                 elif not value or len(value) > 128:
                     raise ValueError(f"{key} must contain 1 to 128 characters")
-                elif (value[0] in "=+-@\ufeff" or value[-1] == "\ufeff"
+                elif INVISIBLE_PREFIX.match(value):
+                    raise ValueError(f"{key} must start with a visible character")
+                elif BIDI_CONTROL.search(value):
+                    raise ValueError(f"{key} contains a bidirectional control character")
+                elif (value[0] in "=+-@" or value[-1] == "\ufeff"
                       or value.strip() != value or re.search(r"[\x00-\x1f\x7f-\x9f]", value)):
                     raise ValueError(f"{key} has a control character, edge whitespace or formula prefix")
             row["line"] = number
