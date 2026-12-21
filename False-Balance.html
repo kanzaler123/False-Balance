@@ -1,0 +1,1172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>False Balance · Payout reconciliation</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+  color-scheme: light;
+  --ink: #172d2c;
+  --muted: #5a6d70;
+  --line: #dce4e3;
+  --soft: #f5f8f8;
+  --teal: #086b58;
+  --red: #b8382c;
+  --purple: #6347ad;
+  --grid: 12% 10% 13% 26% 16% 12% 11%;
+  font: 14px/1.45 "Segoe UI", system-ui, sans-serif;
+  color: var(--ink);
+  background: #f7f9f9;
+  font-variant-numeric: tabular-nums;
+}
+* { box-sizing: border-box }
+body, h1, h2, p { margin: 0 }
+button, input { font: inherit; color: inherit }
+button, label, summary { cursor: pointer; -webkit-tap-highlight-color: transparent }
+button, .outline, .brand, .offline, .actions span, .hint, .alert {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+button, .outline {
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-size: 13px;
+  padding: 9px 14px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+button:hover, label:hover, .record summary:hover, .record summary:focus-visible, .record[open] summary { background: #ebf4f1 }
+button:disabled, label:has(input:disabled) { opacity: .45; cursor: default }
+:focus-visible, label:has(input:focus-visible) { outline: 3px solid #4689ce; outline-offset: 2px }
+main:focus { outline: 0 }
+svg { flex: none; display: block }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+.outline { border-color: #ccd8d6; background: white; box-shadow: 0 1px 2px #173a3610 }
+.primary { background: #104a40; color: white; padding: 11px 17px; box-shadow: 0 2px 3px #173a3610 }
+.primary:hover { background: #086b58 }
+.plain { color: #465958; padding-inline: 9px }
+.link { color: var(--teal); padding-inline: 6px }
+.shell { width: min(1136px, 93%); margin: auto }
+header { background: white; border-bottom: 1px solid var(--line) }
+.bar, .tools, .title, .title>div, .tracebar, .seg, .actions, .actions>div, .buttons, .pager, .dialog-title, .dialog-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.bar { height: 68px; gap: 5% }
+.brand { color: var(--ink); text-decoration: none; font-weight: 730; font-size: 20px; letter-spacing: -.75px; gap: 10px; white-space: nowrap }
+nav { display: flex; height: 100%; gap: 24px }
+nav button { border: 0; border-radius: 0; padding: 3px 2px 0; color: var(--muted); border-bottom: 3px solid transparent; font-size: 14px }
+nav button[aria-current="page"] { border-color: var(--teal); color: var(--teal) }
+nav button:hover { background: transparent; color: var(--teal) }
+.tools { margin-left: auto }
+.tools span:has(svg) { display: inline-flex }
+.offline { color: var(--muted); font-size: 12px; padding-right: 14px; border-right: 1px solid var(--line) }
+.offline i { background: #15936d; height: 7px; width: 7px; border-radius: 50% }
+.title, .tracebar, .actions, .dialog-title, .dialog-foot { justify-content: space-between }
+.title { margin: 28px 0 20px }
+.title>div { gap: 14px }
+h1 { font-size: 28px; line-height: 1.2; letter-spacing: -1px; font-weight: 675 }
+h2 { font-size: 18px; letter-spacing: -.42px; line-height: 1.35; font-weight: 650 }
+.tag { font-size: 12px; font-weight: 550; line-height: 1.4; border-radius: 6px; background: #e8eeee; color: #445e61; padding: 4px 9px }
+.sim, .banner, .simulation { background: #fff4d8; color: #84571d }
+.banner { margin-bottom: 12px; padding: 10px 16px; border-radius: 8px }
+.summary, .sheet, .labs section, .empty, .review-result, .verify-tools {
+  border: 1px solid var(--line);
+  background: white;
+  border-radius: 13px;
+  box-shadow: 0 2px 5px #163c3505;
+  overflow: hidden;
+}
+.summary { display: grid; grid-template-columns: 21% 34% 45%; align-items: center }
+.metric { padding: 0 24px }
+.metric+.metric { border-left: 1px solid var(--line) }
+.metric small, .columns, .head, .labs section>small, .stats small {
+  display: block;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 650;
+}
+.metric strong { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 26px; font-weight: 650; letter-spacing: -.9px; margin-top: 4px }
+.metric strong span { font-size: 16px; font-weight: 500; color: var(--muted); letter-spacing: 0 }
+.metric strong svg { width: 22px; height: 22px; color: #81918f; stroke-width: 1.65 }
+.decision { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 24px; align-self: stretch }
+.hold { background: #fff2ed; color: var(--red) }
+.pass { background: #e6f6ed; color: var(--teal) }
+.summary .decision { border-left: 1px solid #1029210c }
+.decision b { display: flex; align-items: center; gap: 7px; font-size: 12px; letter-spacing: 1.35px }
+.decision b svg { width: 18px; height: 18px; stroke-width: 2.3 }
+.decision strong { display: block; margin-top: 7px; color: var(--ink); font-size: 16px; letter-spacing: -.25px; font-weight: 650; overflow-wrap: anywhere }
+.actions { margin-top: 12px; font-size: 13px; color: var(--teal) }
+.trace { padding: 24px 0 }
+.tracebar { margin: 0 0 12px }
+.seg { gap: 2px; background: #e9eeee; border-radius: 8px; padding: 3px }
+.seg button { color: var(--muted); padding: 5px 13px; font-size: 12px; border-radius: 6px }
+.seg .selected { background: white; color: var(--ink); box-shadow: 0 1px 3px #0001 }
+summary { list-style: none }
+summary::-webkit-details-marker { display: none }
+.columns, .record summary { display: grid; grid-template-columns: var(--grid); align-items: center; padding: 0 23px; gap: 0 }
+.columns { min-height: 39px; background: var(--soft); letter-spacing: .7px; font-size: 10.5px }
+.columns span:first-child { padding-left: 25px }
+.columns span:is(:nth-child(3),:nth-child(6),:last-child), .diff, .amount { text-align: right }
+.columns span:nth-child(4) { text-align: center }
+.columns span:nth-child(5) { padding-left: 6px }
+.record { border-top: 1px solid #e5ebea }
+.record summary { min-height: 53px; padding-block: 9px; overflow-wrap: anywhere }
+.record summary:focus-visible { outline-offset: -3px }
+.award { display: flex; gap: 8px; align-items: center; padding-right: 5px }
+.award b, .winner, .targets em, code { font-family: "Cascadia Mono", Consolas, monospace; font-size: 13px }
+.award svg { color: #647776 }
+.record[open] .award svg { transform: rotate(90deg) }
+.winner { color: #4e6465 }
+.amount, .targets b { font-weight: 550 }
+.connector { display: grid; place-items: center; margin-inline: 10%; position: relative; color: var(--teal) }
+.connector>svg { width: 100%; height: 44px; position: absolute; fill: none; stroke: currentColor; stroke-width: 1.5px; opacity: .64 }
+.connector b { display: inline-flex; align-items: center; position: relative; gap: 4px; padding: 4px 11px; border-radius: 20px; font-weight: 600; font-size: 12px; background: #e3f5ed }
+.connector b svg { height: 14px; width: 14px; stroke-width: 2.6 }
+.connector.missing, .negative { color: var(--red) }
+.connector.missing path:first-child { stroke-dasharray: 4 3 }
+.connector.missing b { background: #ffebe5 }
+.connector.duplicate, .positive { color: var(--purple) }
+.connector.duplicate b { background: #f0ebff }
+.targets { grid-column: span 2; padding-left: 6px; display: grid; gap: 4px }
+.targets>span { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center }
+.targets em { display: inline-flex; color: #52676a; font-size: 11px; font-style: normal; border-radius: 4px; background: #f0f3f4; padding: 2px 5px; justify-content: center; min-width: 26px }
+.targets .absent { color: #798584; font-size: 13px; font-style: italic; display: block }
+.targets small { color: var(--muted) }
+.diff { font-weight: 600 }
+.diff:not(.negative,.positive) { font-weight: 400; color: #879493 }
+.total { background: #f8faf9; border-top: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; padding: 15px 23px; font-size: 13px; color: var(--muted) }
+.total div { display: flex; gap: 28px; align-items: center }
+.total b { margin-left: 6px; font-size: 14px }
+.total>span b { color: var(--ink); margin-left: 15px }
+.evidence { padding: 16px 48px; background: #f5f9f8; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px,1fr)); gap: 14px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; max-height: 260px; overflow: auto }
+.evidence b { display: block; color: var(--ink); margin-bottom: 5px }
+.hint { margin-top: 13px; color: var(--muted); font-size: 12px; line-height: 1.6; justify-content: flex-start }
+.hint svg { width: 14px; height: 14px }
+.pager { justify-content: center; margin: 10px 0 }
+dialog { color: var(--ink); width: min(600px, 94vw); padding: 24px; border: none; border-radius: 15px; box-shadow: 0 18px 80px #081c2252; max-height: 90dvh }
+dialog::backdrop { background: #0c201f66 }
+dialog h2 { font-size: 22px }
+dialog p, .empty p, .verify-tools p, .labs p { color: var(--muted); margin: 12px 0 18px; line-height: 1.6 }
+.dialog-foot { border-top: 1px solid var(--line); margin-top: 18px; padding-top: 17px }
+.approval-list { border: 1px solid var(--line); border-radius: 8px; overflow-y: auto; max-height: 42vh }
+.approval { display: grid; grid-template-columns: 17% 35% 25% 23%; align-items: center; padding: 11px 12px; font-size: 13px; overflow-wrap: anywhere }
+.approval>* { padding-right: 4px }
+.approval.head { background: var(--soft); position: sticky; top: 0; font-size: 10px; letter-spacing: .6px }
+.approval+.approval { border-top: 1px solid var(--line) }
+.approval strong { color: var(--teal) }
+.source { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 5px; border-top: 1px solid var(--line); padding: 12px 0; overflow-wrap: anywhere }
+.source p { font-size: 13px; margin: 2px 0 }
+.source code, .fine { font-size: 12px; color: var(--muted) }
+.alert { font-size: 13px; color: var(--red); background: #fff0eb; border-radius: 8px; padding: 12px; justify-content: flex-start; margin: 8px 0 14px; width: 100%; grid-column: 1 / -1; overflow-wrap: anywhere }
+.examples summary { color: var(--teal); font-weight: 600; font-size: 13px }
+.examples summary::before { content: '+ '; font-size: 15px }
+.examples[open] summary::before { content: '− ' }
+.examples .link { padding-block: 6px }
+.empty { padding: 56px 24px; text-align: center }
+.verify-tools { padding: 20px; display: grid; grid-template-columns: 42% 1fr; gap: 30px; align-items: stretch; margin-bottom: 22px }
+#drop { display: flex; flex-direction: column; align-items: center; justify-content: center; border: 1px dashed #6a998e; border-radius: 10px; padding: 24px 12px; gap: 7px; color: var(--teal); text-align: center; background: #f5faf8 }
+#drop:hover { background: #e5f3ec }
+#drop svg { width: 25px; height: 25px; margin-bottom: 5px }
+#drop small { color: var(--muted) }
+.verify-tools p { margin: 6px 0 14px }
+.review-result .decision { padding: 16px 24px }
+.result-body { padding: 18px 24px }
+.result-body h2 { margin-bottom: 14px; font-size: 16px }
+.line { display: grid; grid-template-columns: 18% 19% 1fr; align-items: center; border-top: 1px solid var(--line); padding: 10px 0; font-size: 13px; overflow-wrap: anywhere }
+.line span:nth-child(2) { color: var(--muted); padding: 0 8px }
+.award b, .winner, .targets span span, .approval>*, .evidence>div, .line>*, .alert span { white-space: pre-wrap }
+.labs { display: grid; grid-template-columns: 1fr 1fr; gap: 20px }
+.labs section { padding: 23px }
+.labs h2 { font-size: 20px; margin-top: 8px }
+.labs p { margin: 8px 0 17px; font-size: 13px }
+.labs section>small { color: var(--teal) }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--soft); border-radius: 10px; margin-bottom: 17px; padding: 12px }
+.stats div { text-align: center; font-size: 24px; font-weight: 650 }
+.stats small { font-size: 10px }
+.stats div+div { border-left: 1px solid var(--line) }
+.stats div:last-child { color: var(--red) }
+.patterns>* { display: grid; width: 100%; grid-template-columns: repeat(6, 1fr) 2.9fr; align-items: center; gap: 3px; text-align: center; padding: 7px 0; border-radius: 0 }
+.patterns>div { font-size: 11px; color: var(--muted); font-weight: 600 }
+.patterns button { border-top-color: var(--line) }
+.patterns b { display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 550 }
+.patterns span { border-radius: 5px; padding: 3px 0 }
+.n0 { background: #fff0eb; color: var(--red) }
+.n2 { background: #f0ebff; color: var(--purple) }
+.hist { margin: 24px 0 }
+.hist div { display: grid; grid-template-columns: 58px 1fr 34px; align-items: center; gap: 12px; font-size: 13px; margin: 14px 0 }
+.hist span+span { background: #f0f4f4; border-radius: 4px; height: 11px }
+.hist i { display: block; background: #8570c4; height: 100%; border-radius: 4px }
+.hist div:first-child i { background: var(--teal); min-width: 2px }
+.hist b { text-align: right }
+@media (min-width: 961px) and (max-height: 790px) {
+  .title { margin: 19px 0 15px }
+  .trace { padding: 18px 0 12px }
+  .decision { padding-block: 19px }
+  .record summary { min-height: 49px }
+  .total { padding-block: 12px }
+}
+@media (max-width: 1120px) {
+  .metric, .decision { padding: 17px 15px }
+  .metric strong { font-size: 22px; gap: 6px }
+  .decision strong { font-size: 14px }
+  .bar { gap: 4% }
+  .offline { display: none }
+  .summary { grid-template-columns: 20% 34% 46% }
+  .primary { padding-inline: 12px }
+}
+@media (max-width: 960px) {
+  .summary { grid-template-columns: 38% 62% }
+  .summary .decision { grid-column: 1/-1 }
+  .metric { padding-block: 0; margin-block: 14px }
+  .metric strong { font-size: 20px }
+  .decision { padding-block: 14px }
+  .record summary, .columns { padding-inline: 12px; font-size: 12px }
+  .columns { font-size: 9px }
+  .targets>span { gap: 5px }
+  .connector { margin-inline: 6% }
+  .connector b { font-size: 11px; padding-inline: 6px }
+  .bar { height: auto; flex-wrap: wrap; gap: 0; padding-top: 12px }
+  nav { order: 3; flex-basis: 100%; height: 46px }
+  .title { margin: 20px 0 14px }
+  h1 { font-size: 23px }
+  .labs { grid-template-columns: 1fr }
+  .actions span { max-width: 40% }
+  .buttons { flex-wrap: wrap }
+}
+@media (max-width: 740px) {
+  .shell { width: 92% }
+  .brand { font-size: 17px; gap: 6px }
+  .brand svg { width: 27px; height: 27px }
+  .tools { gap: 2px }
+  .tools button { padding: 8px; gap: 4px; font-size: 12px }
+  nav { justify-content: space-around; gap: 0 }
+  nav button { font-size: 13px }
+  .title { align-items: flex-start; flex-direction: column; gap: 4px }
+  .title>div { flex-wrap: wrap; gap: 8px }
+  h1 { font-size: clamp(17px, 5vw, 23px); letter-spacing: -.6px }
+  .tag { font-size: 10px; padding: 3px 6px }
+  .title button { font-size: 12px; padding: 5px 0 }
+  .metric { padding: 0 10px }
+  .metric small, .stats small { font-size: 9px; letter-spacing: .4px }
+  .metric strong { gap: 4px; font-size: clamp(13px, 4vw, 19px); letter-spacing: -.25px }
+  .metric strong span { font-size: 12px }
+  .metric strong svg { height: 15px; width: 15px }
+  .decision, .actions { flex-wrap: wrap; gap: 10px }
+  .decision b { font-size: 11px; gap: 4px }
+  .decision strong { font-size: 13px; margin-top: 4px }
+  .summary .decision { padding: 12px 10px; gap: 6px }
+  .summary .decision>div { flex: 1 1 125px }
+  .summary .primary { font-size: 12px; gap: 4px; padding: 10px 8px }
+  .trace { padding-top: 18px }
+  .tracebar h2 { font-size: 16px }
+  .seg button { padding: 5px 9px }
+  .columns { display: none }
+  .record:first-of-type { border-top: 0 }
+  .record summary { grid-template-columns: 26% 28% 1fr; gap: 8px 4px; padding: 12px 14px; font-size: 13px }
+  .connector>svg { display: none }
+  .connector { margin: 0; justify-content: start }
+  .amount, .targets b { text-align: right }
+  .diff { grid-column: 2; grid-row: 2; text-align: left }
+  .targets { grid-column: 1/-1; grid-row: 3; padding-left: 22px }
+  .targets>span { gap: 9px }
+  .record.missing .targets { display: none }
+  .evidence { padding: 14px; font-size: 12px }
+  .total { font-size: 11px; padding: 11px; gap: 6px }
+  .total div { font-size: 0; gap: 0 }
+  .total div span { font-size: 11px; padding-right: 12px }
+  .total b, .total>span b { margin: 0; display: block; font-size: 12px }
+  .actions span { max-width: 100% }
+  .actions>div { flex-wrap: wrap; gap: 6px }
+  .actions button { font-size: 12px; padding: 8px }
+  dialog { padding: 14px }
+  .approval { font-size: 12px; padding: 9px 5px; grid-template-columns: 17% 31% 26% 26% }
+  .approval.head { font-size: 9px; letter-spacing: 0 }
+  .source code { font-size: 10px }
+  .source label { font-size: 12px; padding: 8px }
+  .verify-tools { grid-template-columns: 1fr; padding: 14px; gap: 16px }
+  .review-result .decision, .result-body, .labs section { padding: 14px }
+  .buttons { gap: 4px }
+  .buttons button { font-size: 12px; padding-inline: 8px }
+  .patterns>div, .patterns b { font-size: 10px }
+  .patterns>* { grid-template-columns: repeat(6,1fr) 3fr }
+  .labs h2 { font-size: 18px }
+}
+@media (max-width: 370px) {
+  .tools .plain span, .tools .outline span { display: none }
+  .summary .decision { align-items: stretch; flex-direction: column }
+  .summary .decision>div { flex: auto }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="shell bar">
+    <a href="#reconcile" id="brand" class="brand" aria-label="False Balance home">
+      <svg viewBox="0 0 36 36" width="35" height="35" aria-hidden="true"><rect x="0" y="0" width="36" height="36" rx="9" fill="#103d37"/><path d="M7 11h21M7 18h11m6 0h4M7 25h21" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><circle cx="21" cy="18" r="3.3" fill="#ffb464"/></svg>
+      False Balance
+    </a>
+    <nav aria-label="Workspace">
+      <button data-action="reconcile">Reconcile</button>
+      <button data-action="verify">Verify CSV</button>
+      <button data-action="experiments">Experiments</button>
+    </nav>
+    <div class="tools">
+      <span class="offline"><i></i>Offline</span>
+      <button class="plain" data-action="reset" title="Restore the synthetic example"><span data-icon="reset"></span>Reset</button>
+      <button class="outline" data-action="import"><span data-icon="upload"></span>Import CSV</button>
+    </div>
+  </div>
+</header>
+<main class="shell" id="workspace" tabindex="-1"></main>
+<div role="status" class="sr" id="notice"></div>
+<dialog id="modal" aria-labelledby="modal-title"></dialog>
+<template id="sample-awards">award_id,winner_id,amount_usd
+A01,W01,40.00
+A02,W02,55.00
+A03,W03,75.00
+A04,W04,90.00
+A05,W05,110.00
+A06,W06,130.00
+</template>
+<template id="sample-directory">winner_id,payout_alias
+W02,oak-old
+W02,oak-now
+W03,lime-now
+W03,lime-old
+W05,cedar
+W06,pine
+</template>
+<template id="sample-approvals">winner_id,approved_alias,reference
+W01,elm,OK-101
+W02,oak-now,OK-102
+W03,lime-now,OK-103
+W04,maple,OK-104
+</template>
+<script>
+(function () {
+  'use strict';
+
+  const columns = {
+    awards: ['award_id', 'winner_id', 'amount_usd'],
+    directory: ['winner_id', 'payout_alias'],
+    approvals: ['winner_id', 'approved_alias', 'reference'],
+    batch: ['award_id', 'winner_id', 'amount_usd', 'payout_alias']
+  };
+
+  // No field in these schemas accepts line breaks. Physical lines are evidence.
+  function splitLine(raw, count, fail) {
+    const cells = [];
+    let pos = 0;
+    while (true) {
+      if (cells.length === count) fail('Expected ' + count + ' columns.');
+      if (raw[pos] === '"') {
+        const start = ++pos;
+        while (pos < raw.length) {
+          if (raw[pos] !== '"') pos++;
+          else if (raw[pos + 1] === '"') pos += 2;
+          else break;
+        }
+        if (pos === raw.length) fail('Unclosed quote or multiline field.');
+        cells.push(raw.slice(start, pos).replace(/""/g, '"'));
+        pos++;
+        if (pos < raw.length && raw[pos] !== ',') fail('Expected comma after closing quote.');
+      } else {
+        const start = pos;
+        while (pos < raw.length && raw[pos] !== ',') {
+          if (raw[pos] === '"') fail('Unexpected quote in unquoted field.');
+          pos++;
+        }
+        cells.push(raw.slice(start, pos));
+      }
+      if (pos === raw.length) break;
+      pos++;
+    }
+    if (cells.length !== count) fail('Expected ' + count + ' columns.');
+    return cells;
+  }
+
+  function valueOfCell(key, value, fail) {
+    if (key === 'amount_usd') {
+      const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(value);
+      if (!match || Number(match[1]) > 999999999) {
+        fail('amount_usd must be 0 to 999999999.99 with up to two decimals.');
+      }
+      return Number(match[1]) * 100 + Number((match[2] || '').padEnd(2, '0'));
+    }
+    if (!value || value.trim() !== value || /[\x00-\x1f\x7f-\x9f]/.test(value)) {
+      fail(key + ' must be nonempty without outer whitespace or control characters.');
+    }
+    if (/^[=+@-]/.test(value)) fail(key + ' cannot start with =, +, - or @.');
+    if (value.length > 256 || [...value].length > 128) fail(key + ' exceeds 128 characters.');
+    return value;
+  }
+
+  function parse(kind, text) {
+    const schema = columns[kind];
+    const limit = kind === 'batch' ? 20000 : 5000;
+    if (text.length > 4194304 || new TextEncoder().encode(text).length > 4194304) {
+      throw new Error(kind + '.csv exceeds 4 MiB.');
+    }
+    const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/, limit + 3);
+    if (lines.at(-1) === '') lines.pop();
+    if (lines.length > limit + 1) throw new Error(kind + '.csv exceeds ' + limit + ' records.');
+    const rows = [];
+    const seen = new Map();
+    let header;
+    for (const [index, raw] of lines.entries()) {
+      const line = index + 1;
+      function fail(reason) {
+        throw new Error(kind + '.csv line ' + line + ' — ' + reason);
+      }
+      const cells = splitLine(raw, schema.length, fail);
+      if (line === 1) {
+        if (!schema.every(name => cells.includes(name))) {
+          fail('Expected each column exactly once — ' + schema.join(', '));
+        }
+        header = cells;
+        continue;
+      }
+      const row = { line };
+      header.forEach((name, i) => { row[name] = valueOfCell(name, cells[i], fail); });
+      if (kind === 'awards') {
+        if (seen.has(row.award_id)) {
+          fail('Duplicate award_id ' + row.award_id + ' from line ' + seen.get(row.award_id) + '.');
+        }
+        seen.set(row.award_id, line);
+      }
+      rows.push(row);
+    }
+    if (!header) throw new Error(kind + '.csv line 1 — Missing header.');
+    if (!rows.length && kind !== 'approvals') throw new Error(kind + '.csv line 2 — Missing data.');
+    return rows;
+  }
+
+  function write(kind, rows) {
+    const schema = columns[kind];
+    const lines = [schema.join(',')];
+    for (const row of rows) {
+      lines.push(schema.map(name => {
+        const value = row[name];
+        if (name === 'amount_usd') {
+          return Math.floor(value / 100) + '.' + String(value % 100).padStart(2, '0');
+        }
+        return /[",]/.test(value) ? '"' + value.replace(/"/g, '""') + '"' : value;
+      }).join(','));
+    }
+    return lines.join('\r\n') + '\r\n';
+  }
+
+  const CSV = { parse, write };
+  if (typeof module !== 'undefined') module.exports = CSV;
+  else globalThis.CSV = CSV;
+})();
+</script>
+<script>
+(function () {
+  'use strict';
+
+  const CSV = typeof module === 'object' ? require('./csv.js') : globalThis.CSV;
+
+  function total(rows) {
+    return rows.reduce((sum, row) => sum + row.amount_usd, 0);
+  }
+
+  function transfer(award, alias, line) {
+    return {...award, payout_alias: alias, line};
+  }
+
+  function join(awards, directory) {
+    const byWinner = new Map();
+    for (const entry of directory) {
+      if (!byWinner.has(entry.winner_id)) byWinner.set(entry.winner_id, []);
+      byWinner.get(entry.winner_id).push(entry);
+    }
+
+    // Bound the product before expanding a many-to-many join.
+    const size = awards.reduce((n, award) => n + (byWinner.get(award.winner_id)?.length || 0), 0);
+    if (size > 20000) {
+      throw new Error('Joining these files would produce ' + size + ' rows. Limit 20,000. Check repeated winner IDs.');
+    }
+
+    const rows = [];
+    let missing = 0, duplicated = 0, missingAmount = 0, extraAmount = 0;
+    const items = awards.map(award => {
+      const matches = byWinner.get(award.winner_id) || [];
+      const outputs = matches.map(entry => {
+        const row = transfer(award, entry.payout_alias, rows.length + 2);
+        rows.push(row);
+        return row;
+      });
+      const delta = (matches.length - 1) * award.amount_usd;
+      let status = 'ok';
+      if (!matches.length) {
+        status = 'missing';
+        missing++;
+        missingAmount -= delta;
+      } else if (matches.length > 1) {
+        status = 'duplicate';
+        duplicated++;
+        extraAmount += delta;
+      }
+      return {award, matches, outputs, delta, status};
+    });
+    return {
+      awards, directory, items, rows, total: total(awards), batchTotal: total(rows),
+      missing, duplicated, missingAmount, extraAmount
+    };
+  }
+
+  function repair(report, approvals) {
+    const exceptions = new Map();
+    for (const {award, matches} of report.items) {
+      if (matches.length !== 1) exceptions.set(award.winner_id, matches);
+    }
+    const approved = new Map();
+    for (const row of approvals) {
+      const {winner_id: id, approved_alias: alias, reference, line} = row;
+      const label = 'Approvals line ' + line + ' (' + id + ')';
+      const matches = exceptions.get(id);
+      if (!matches) throw new Error(label + ' does not refer to an unresolved winner.');
+      if (approved.has(id)) throw new Error(label + ' duplicates line ' + approved.get(id).line + '.');
+      if (!reference?.trim()) throw new Error(label + ' needs a reference.');
+      if (!alias?.trim()) throw new Error(label + ' needs an approved alias.');
+      if (matches.length && !matches.some(option => option.payout_alias === alias)) {
+        throw new Error(label + ' must select an alias from the directory candidates.');
+      }
+      approved.set(id, row);
+    }
+    for (const id of exceptions.keys()) {
+      if (!approved.has(id)) throw new Error('Missing approval for ' + id + '.');
+    }
+    const rows = report.items.map(({award, matches}, index) => {
+      const alias = matches.length === 1 ? matches[0].payout_alias : approved.get(award.winner_id).approved_alias;
+      return transfer(award, alias, index + 2);
+    });
+    const fixed = {rows, approvals, csv: CSV.write('batch', rows)};
+    const review = verify(fixed, fixed.csv);
+    if (!review.ok) throw new Error('Export failed validation. ' + review.issues[0].reason);
+    return fixed;
+  }
+
+  function dollars(cents) {
+    return '$' + Math.floor(cents / 100) + '.' + String(cents % 100).padStart(2, '0');
+  }
+
+  function verify(fixed, csvText) {
+    const rows = CSV.parse('batch', csvText);
+    const expected = new Map(fixed.rows.map(row => [row.award_id, row]));
+    const firstLine = new Map();
+    const issues = [];
+    for (const actual of rows) {
+      const {award_id, line} = actual;
+      const wanted = expected.get(award_id);
+      const problems = [];
+      if (firstLine.has(award_id)) {
+        problems.push('Duplicate award, first seen on line ' + firstLine.get(award_id));
+      } else {
+        firstLine.set(award_id, line);
+      }
+      if (!wanted) {
+        problems.push('Unknown award ID');
+      } else {
+        if (actual.winner_id !== wanted.winner_id) {
+          problems.push('Expected winner ' + wanted.winner_id + ', found ' + actual.winner_id);
+        }
+        if (actual.amount_usd !== wanted.amount_usd) {
+          problems.push('Expected ' + dollars(wanted.amount_usd) + ', found ' + dollars(actual.amount_usd));
+        }
+        if (actual.payout_alias !== wanted.payout_alias) {
+          problems.push('Expected alias ' + wanted.payout_alias + ', found ' + actual.payout_alias);
+        }
+      }
+      if (problems.length) issues.push({award_id, line, reason: problems.join('. ') + '.'});
+    }
+    for (const award_id of expected.keys()) {
+      if (!firstLine.has(award_id)) issues.push({award_id, line: null, reason: 'Missing award.'});
+    }
+    return {ok: issues.length === 0, rows, total: total(rows), issues};
+  }
+
+  function audit(report, fixed) {
+    const review = verify(fixed, fixed.csv);
+    const approvals = new Map(fixed.approvals.map(row => [row.winner_id, row]));
+    return {
+      verdict: review.ok ? 'PASS' : 'HOLD',
+      scope: 'Export compared with the supplied awards, directory and approvals. Sources are not authenticated.',
+      units: 'Integer US cents for all amounts, including amount_usd. Line 1 is the header of each CSV.',
+      expected: {rows: report.awards.length, total: report.total},
+      before: {
+        rows: report.rows.length, total: report.batchTotal,
+        missing: report.missing, duplicated: report.duplicated,
+        missingAmount: report.missingAmount, extraAmount: report.extraAmount
+      },
+      after: {rows: review.rows.length, total: review.total, issues: review.issues},
+      changes: report.items.map(({award, matches, outputs, delta, status}, index) => ({
+        award, directory: matches, status, delta, before: outputs,
+        approval: approvals.get(award.winner_id) || null, after: review.rows[index]
+      }))
+    };
+  }
+
+  function swap(fixed) {
+    const rows = fixed.rows.map(row => ({...row}));
+    const a = rows.find(row => row.award_id === 'A05');
+    const b = rows.find(row => row.award_id === 'A06');
+    [a.payout_alias, b.payout_alias] = [b.payout_alias, a.payout_alias];
+    return CSV.write('batch', rows);
+  }
+
+  function counts(awards) {
+    if (awards.length !== 6 || new Set(awards.map(row => row.winner_id)).size !== 6) {
+      throw new Error('The matching experiment requires six distinct winners.');
+    }
+    const target = total(awards);
+    const patterns = [];
+    const tested = 3 ** awards.length;
+    let incorrect = 0;
+    for (let n = 0; n < tested; n++) {
+      const pattern = awards.map((_, i) => Math.floor(n / 3 ** i) % 3);
+      if (pattern.reduce((sum, m) => sum + m, 0) !== awards.length) continue;
+      if (awards.reduce((sum, row, i) => sum + row.amount_usd * pattern[i], 0) !== target) continue;
+      patterns.push(pattern);
+      if (pattern.some(m => m !== 1)) incorrect++;
+    }
+    return {tested, passed: patterns.length, incorrect, patterns};
+  }
+
+  function simulate(fixed, pattern) {
+    const directory = [];
+    fixed.rows.forEach(({winner_id, payout_alias}, i) => {
+      if (pattern[i]) directory.push({winner_id, payout_alias, line: directory.length + 2});
+      if (pattern[i] === 2) {
+        const alternate = 'other-' + winner_id;
+        directory.push({winner_id, payout_alias: alternate === payout_alias ? alternate + '-2' : alternate,
+          line: directory.length + 2});
+      }
+    });
+    return directory;
+  }
+
+  function permutations(fixed) {
+    const aliases = fixed.rows.map(row => row.payout_alias);
+    if (aliases.length !== 6 || new Set(aliases).size !== 6) {
+      throw new Error('The destination experiment requires six distinct aliases.');
+    }
+    const histogram = Array(aliases.length + 1).fill(0);
+    const target = total(fixed.rows);
+    let tested = 0, passed = 0, incorrect = 0;
+    function visit(index) {
+      if (index < aliases.length) {
+        for (let i = index; i < aliases.length; i++) {
+          [aliases[index], aliases[i]] = [aliases[i], aliases[index]];
+          visit(index + 1);
+          [aliases[index], aliases[i]] = [aliases[i], aliases[index]];
+        }
+        return;
+      }
+      const rows = fixed.rows.map((row, i) => transfer(row, aliases[i], i + 2));
+      const review = verify(fixed, CSV.write('batch', rows));
+      tested++;
+      if (review.rows.length === fixed.rows.length && review.total === target &&
+          new Set(review.rows.map(row => row.award_id)).size === fixed.rows.length) passed++;
+      if (!review.ok) incorrect++;
+      histogram[review.issues.length]++;
+    }
+    visit(0);
+    return {tested, passed, incorrect, histogram};
+  }
+
+  const Core = {join, repair, verify, audit, swap, counts, simulate, permutations};
+  if (typeof module === 'object') module.exports = Core;
+  else globalThis.Core = Core;
+})();
+</script>
+<script>
+'use strict';
+
+const workspace = document.querySelector('#workspace');
+const dialog = document.querySelector('#modal');
+const pageSize = 25;
+const sources = ['awards', 'directory', 'approvals'];
+const sample = Object.fromEntries(sources.map(kind =>
+  [kind, document.querySelector('#sample-' + kind).content.textContent]));
+const paths = {
+  reset: 'M3 4v6h6 M3.5 10a9 9 0 1 1 1 6',
+  upload: 'M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5',
+  download: 'M12 3v13m-5-5 5 5 5-5M4 15v5h16v-5',
+  check: 'm5 12 4 4L19 6',
+  hold: 'M9 8v8m6-8v8M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0',
+  error: 'M12 7v6m0 4v.1M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0',
+  arrow: 'M4 12h16m-6-6 6 6-6 6',
+  back: 'M20 12H4m6-6-6 6 6 6',
+  expand: 'm9 6 6 6-6 6',
+  close: 'M6 6l12 12M6 18 18 6',
+  swap: 'M3 6h17l-4-4M21 18H4l4 4M20 6l-4 4M4 18l4-4',
+  flask: 'M9 3h6m-5 0v7L4 19q-1 2 2 2h12q3 0 2-2l-6-9V3M8 14h8',
+  file: 'M6 2h8l5 5v15H5V2h1m8 1v5h5M9 12h6m-6 4h6'
+};
+const icon = name => `<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`;
+document.querySelectorAll('[data-icon]').forEach(el => el.innerHTML = icon(el.dataset.icon));
+const esc = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+const money = cents => '$' + Math.floor(Math.abs(cents) / 100).toLocaleString('en-US') + '.' + String(Math.abs(cents) % 100).padStart(2, '0');
+const delta = n => (n < 0 ? '−' : n ? '+' : '') + money(n);
+const button = (action, label, cls = 'outline') => `<button class="${cls}" data-action="${action}">${label}</button>`;
+const failure = msg => `<p class="alert" role="alert">${icon('error')}<span>${esc(msg)}</span></p>`;
+const announce = message => document.querySelector('#notice').textContent = message;
+
+let state, page, filter, tab, simulation, experiment, request = 0;
+
+function reset() {
+  request++;
+  announce('');
+  state = { sample: true, data: {}, files: {}, errors: {} };
+  for (const kind of sources) state.data[kind] = CSV.parse(kind, sample[kind]);
+  simulation = experiment = null;
+  rebuild();
+  show('reconcile');
+}
+
+function rebuild() {
+  const { awards, directory } = state.data;
+  state.report = state.fixed = state.review = state.error = null;
+  page = 0;
+  filter = false;
+  if (!awards || !directory) return;
+  try {
+    state.report = Core.join(awards, directory);
+    if (!state.report.missing && !state.report.duplicated && !state.errors.approvals) apply();
+  } catch (error) {
+    state.error = error.message;
+  }
+}
+
+function apply() {
+  state.fixed = Core.repair(state.report, state.data.approvals || []);
+  state.review = null;
+}
+
+function show(next) {
+  if (next !== tab) page = 0;
+  tab = next;
+  render();
+  workspace.focus({ preventScroll: true });
+  window.scrollTo(0, 0);
+}
+
+function render() {
+  for (const el of document.querySelectorAll('nav button')) {
+    el.setAttribute('aria-current', el.dataset.action === tab ? 'page' : 'false');
+  }
+  document.querySelector('[data-action="import"]').disabled = Boolean(simulation);
+  document.querySelector('nav [data-action="verify"]').disabled = Boolean(simulation);
+  workspace.innerHTML = tab === 'experiments' ? experiments() : tab === 'verify' ? verification() : reconcile();
+}
+
+function title(text, action = '') {
+  const label = simulation ? 'Simulation' : state.sample ? 'Synthetic sample' : 'Your files';
+  return `<div class="title"><div><h1>${text}</h1><span class="tag ${simulation ? 'sim' : ''}">${label}</span></div>${action}</div>`;
+}
+
+function pager(count) {
+  return count <= pageSize ? '' : `<div class="pager"><button class="outline" data-action="prev" ${page === 0 ? 'disabled' : ''}>Previous</button>
+    <span>${page + 1} / ${Math.ceil(count / pageSize)}</span>
+    <button class="outline" data-action="next" ${(page + 1) * pageSize >= count ? 'disabled' : ''}>Next</button></div>`;
+}
+
+function reconcile() {
+  const report = simulation || state.report;
+  const fixed = !simulation && state.fixed;
+  const action = simulation ? button('return', icon('back') + 'Return to original batch') :
+    state.sample ? button('experiments', icon('flask') + 'Find other batches that look correct', 'link') :
+    button('import', icon('file') + 'Manage files');
+  let html = title('Payout reconciliation', action);
+  if (simulation) html += '<p class="banner">Simulation only. Approvals and downloads are disabled. Your original batch is unchanged.</p>';
+  if (!report) {
+    const msg = Object.values(state.errors)[0] || state.error;
+    return html + (msg ? failure(msg) : '') + `<section class="empty"><h2>Choose the two source files</h2>
+      <p>Load awards and a payout directory to trace each award.</p>${button('import', 'Choose files', 'primary')}</section>`;
+  }
+  if (state.error || state.errors.approvals) html += failure(state.error || state.errors.approvals);
+  const { awards, rows, total, batchTotal, missing, duplicated, missingAmount, extraAmount } = report;
+  const count = missing + duplicated;
+  const result = fixed ? fixed.rows : rows;
+  const balanced = fixed || (rows.length === awards.length && total === batchTotal);
+  const status = fixed ? 'Verified' : simulation ? 'Simulation' : 'Hold';
+  const info = fixed ? (count ? `${count} corrected · All awards match` : 'All awards match') :
+    count ? `${missing} missing · ${duplicated} duplicated` : simulation ? 'All awards appear once' : 'Check your inputs';
+  const cta = fixed ? button('download', icon('download') + 'Batch CSV', 'primary') :
+    simulation ? button('experiments', 'Try another pattern ' + icon('arrow'), 'primary') :
+    count && !state.errors.approvals ? button('review', `Review ${count} exception${count === 1 ? '' : 's'} ${icon('arrow')}`, 'primary') :
+    button('import', 'Check input files', 'primary');
+  html += `<section class="summary" aria-label="Batch comparison">
+    <div class="metric"><small>Awards → transfers</small><strong>${awards.length} ${icon('arrow')} ${result.length} <span>rows</span></strong></div>
+    <div class="metric"><small>Total amount · USD</small><strong>${money(total)} ${icon('arrow')} ${money(fixed ? total : batchTotal)}</strong></div>
+    <div class="decision ${fixed ? 'pass' : simulation ? 'simulation' : 'hold'}">
+      <div><b>${icon(fixed ? 'check' : simulation ? 'flask' : 'hold')}${status.toUpperCase()}</b><strong>${info}</strong></div>${cta}
+    </div></section>`;
+  if (fixed) {
+    html += `<div class="actions"><span>${icon('check')} Generated CSV checked against the expected awards.</span><div>
+    ${count ? button('undo', icon('reset') + 'Undo', 'plain') : ''}
+    ${button('audit', icon('download') + 'Audit JSON')}
+    ${button('verify', 'Verify CSV ' + icon('arrow'))}</div></div>`;
+  }
+  const items = report.items.map((item, index) => ({ item, index })).filter(({item}) => !filter || item.status !== 'ok');
+  const visible = items.slice(page * pageSize, (page + 1) * pageSize);
+  html += `<section class="trace">
+    <div class="tracebar"><h2>Award trace</h2>
+      <div class="seg">${button('all', `All ${awards.length}`, !filter ? 'selected' : '')}
+        ${count ? button('exceptions', `${fixed ? 'Corrected' : 'Exceptions'} ${count}`, filter ? 'selected' : '') : ''}</div>
+    </div>
+    <div class="sheet">
+      <div class="columns" aria-hidden="true"><span>Award</span><span>Winner</span><span>Amount</span><span>${fixed ? 'Resolution' : 'Directory match'}</span>
+      <span>Transfer · alias</span><span>Amount</span><span>Change</span></div>
+      ${visible.map(({ item, index }) => traceRow(item, index, fixed)).join('')}
+      <div class="total"><div>${fixed ? 'Before repair' : 'Difference'}<span>${fixed ? 'Was missing' : 'Missing'} <b class="negative">${delta(-missingAmount)}</b></span>
+      <span>${fixed ? 'Was extra' : 'Extra'} <b class="positive">${delta(extraAmount)}</b></span></div><span>Net <b>${delta(batchTotal - total)}</b></span></div>
+    </div>
+    ${pager(items.length)}
+    <p class="hint">${icon('expand')} Select an award to inspect source lines. ${!fixed && balanced && count ? 'The totals match because missing and extra payments cancel out.' : ''}</p>
+  </section>`;
+  return html;
+}
+
+function connector(status, count) {
+  const type = status === 'missing' ? 'missing' : status === 'duplicate' ? 'duplicate' : 'matched';
+  const label = { missing: 'Missing', duplicate: `${count} matches`, ok: 'Matched', fixed: 'Corrected' }[status];
+  const path = type === 'missing' ? 'M0 22H90M110 22H146' :
+    type === 'duplicate' ? 'M0 22H152C173 22 160 8 182 8H200M152 22C173 22 160 36 182 36H200' : 'M0 22H200';
+  return `<span class="connector ${type}"><svg aria-hidden="true" viewBox="0 0 200 44" preserveAspectRatio="none">
+    <path d="${path}" vector-effect="non-scaling-stroke"/>
+    ${type === 'missing' ? '<path d="M150 17l9 10m0-10-9 10" vector-effect="non-scaling-stroke"/>' : ''}
+    </svg><b>${type === 'matched' ? icon('check') : ''}${label}</b></span>`;
+}
+
+function traceRow(item, index, fixed) {
+  const { award, status, outputs } = item;
+  const transfers = fixed ? [fixed.rows[index]] : outputs;
+  const mark = fixed && status !== 'ok' ? 'fixed' : status;
+  const diff = fixed ? 0 : item.delta;
+  return `<details class="record ${mark}" data-index="${index}">
+    <summary>
+      <span class="award">${icon('expand')}<b>${esc(award.award_id)}</b></span>
+      <span class="winner">${esc(award.winner_id)}</span>
+      <span class="amount">${money(award.amount_usd)}</span>
+      ${connector(mark, transfers.length)}
+      <span class="targets">${transfers.length ? transfers.slice(0, 2).map(row =>
+        `<span><em>#${row.line}</em><span>${esc(row.payout_alias)}</span><b>${money(row.amount_usd)}</b></span>`).join('') :
+        '<span class="absent">No transfer</span>'}
+        ${transfers.length > 2 ? `<small>+ ${transfers.length - 2} more</small>` : ''}</span>
+      <span class="diff ${diff < 0 ? 'negative' : diff > 0 ? 'positive' : ''}">${diff ? delta(diff) : '—'}</span>
+    </summary>
+    <div class="evidence"></div>
+  </details>`;
+}
+
+workspace.addEventListener('toggle', event => {
+  const detail = event.target;
+  if (!detail.open || !detail.matches('.record')) return;
+  const report = simulation || state.report;
+  const { award, matches, outputs, status } = report.items[detail.dataset.index];
+  const approval = !simulation && state.fixed?.approvals.find(a => a.winner_id === award.winner_id);
+  const reason = status === 'missing' ? 'No directory entry. The inner join drops this award.' :
+    status === 'duplicate' ? 'Each directory entry creates another transfer for the same award.' : 'One directory entry produces one transfer.';
+  detail.querySelector('.evidence').innerHTML = `<div><b>awards.csv · line ${award.line}</b>${reason}</div>
+    <div><b>directory.csv → original batch</b>${matches.map((m, i) => `<div>Line ${m.line} · ${esc(m.payout_alias)} → line ${outputs[i].line}</div>`).join('') || 'No matching line'}</div>
+    ${approval ? `<div><b>approvals.csv · line ${approval.line}</b>${esc(approval.reference)} → ${esc(approval.approved_alias)}</div>` : ''}`;
+}, true);
+
+function modal(titleText, content) {
+  dialog.innerHTML = `<div class="dialog-title"><h2 id="modal-title">${titleText}</h2>${button('close', icon('close') + '<span class="sr">Close</span>', 'plain')}</div>${content}`;
+  if (!dialog.open) dialog.showModal();
+}
+
+function importer() {
+  const desc = { awards: 'Award ID, winner and amount', directory: 'Winner and payout alias', approvals: 'Only for missing or repeated matches' };
+  modal('Import CSV files', `<p>Select awards and directory first. Changing either clears approvals and earlier results. Your files stay on this device.</p>
+    ${sources.map((kind, i) => `<div class="source">
+      <div><b>${i + 1}. ${kind}.csv</b><p>${esc(state.files[kind] || desc[kind])}</p>
+      <code>${sample[kind].split('\n')[0]}</code></div>
+      <label class="outline">${state.loading && !state.report ? 'Reading…' : 'Choose file'}<input class="sr" type="file" aria-label="Choose ${kind} CSV" data-kind="${kind}" accept=".csv,text/csv" ${(state.loading && !state.report) || (kind === 'approvals' && (state.sample || !state.report)) ? 'disabled' : ''}></label>
+      ${state.errors[kind] ? failure(state.errors[kind]) : ''}</div>`).join('')}
+    ${state.error ? failure(state.error) : ''}
+    <p class="fine">UTF-8 · 4 MiB per file · 5,000 rows per source · 20,000 rows per batch. Use text fields for IDs and aliases. USD amounts must have at most two decimal places.</p>
+    <details class="examples"><summary>Download example CSVs</summary><div>${[...sources, 'correct', 'naive', 'swapped'].map(k => button('example-' + k, k + '.csv', 'link')).join('')}</div></details>
+    <div class="dialog-foot">${button('reset', 'Reset to sample', 'plain')}
+    <button class="primary" data-action="close" ${!state.report || state.sample || state.loading ? 'disabled' : ''}>View reconciliation ${icon('arrow')}</button></div>`);
+}
+
+function reviewApprovals() {
+  const { report, data } = state;
+  const byWinner = new Map(report.items.filter(i => i.status !== 'ok').map(i => [i.award.winner_id, i.matches]));
+  const approvals = data.approvals || [];
+  const index = new Map(approvals.map(row => [row.winner_id, row]));
+  let error = '';
+  try { Core.repair(report, approvals); } catch (e) { error = e.message; }
+  modal('Review approvals', `<p>${state.sample ? 'Synthetic approvals for this example.' : 'Check each approval against its source.'} One approval applies to all awards for that winner.</p>
+    <div class="approval-list">
+      <div class="approval head"><span>Winner</span><span>Directory aliases</span><span>Approved</span><span>Reference</span></div>
+      ${Array.from(byWinner, ([winner, matches]) => {
+        const approval = index.get(winner);
+        return `<div class="approval"><b>${esc(winner)}</b><span>${matches.map(m => esc(m.payout_alias)).join('<br>') || 'Missing'}</span>
+          <strong>${esc(approval?.approved_alias || '—')}</strong><span>${esc(approval?.reference || '—')}</span></div>`;
+      }).join('')}
+    </div>
+    ${error ? failure(error) : ''}
+    <p class="fine">The file supplies the trusted aliases. False Balance checks consistency but cannot authenticate the approvals or confirm who owns an alias. No money moves.</p>
+    <div class="dialog-foot">${button('close', 'Cancel', 'plain')}
+    ${error ? button('import', 'Load approvals', 'primary') : button('apply', 'Apply approvals ' + icon('arrow'), 'primary')}</div>`);
+}
+
+async function loadFile(kind, file) {
+  if (!file) return;
+  announce('');
+  const id = ++request;
+  const batch = kind === 'batch';
+  if (batch) {
+    state.review = null;
+  } else {
+    if (state.sample) state = { sample: false, files: {}, errors: {}, data: {} };
+    if (kind !== 'approvals') {
+      delete state.data.approvals;
+      delete state.files.approvals;
+      delete state.errors.approvals;
+    }
+    delete state.data[kind];
+    delete state.errors[kind];
+    state.files[kind] = file.name;
+    simulation = experiment = null;
+    tab = 'reconcile';
+    state.report = state.fixed = state.review = state.error = null;
+  }
+  state.loading = true;
+  page = 0;
+  render();
+  if (!batch) importer();
+  try {
+    if (file.size > 4 * 1024 * 1024) throw Error('File exceeds the 4 MiB limit.');
+    const bytes = await file.arrayBuffer();
+    if (id !== request) return;
+    let text;
+    try { text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes); }
+    catch { throw Error('Invalid UTF-8. Save this file as UTF-8 CSV.'); }
+    if (batch) inspect(text, file.name);
+    else state.data[kind] = CSV.parse(kind, text);
+  } catch (e) {
+    if (id !== request) return;
+    if (batch) state.review = { error: e.message, name: file.name };
+    else state.errors[kind] = kind + '.csv · ' + e.message;
+  }
+  state.loading = false;
+  if (!batch) {
+    rebuild();
+    if (dialog.open) importer();
+  }
+  render();
+}
+
+function inspect(text, name) {
+  page = 0;
+  let result;
+  try {
+    result = Core.verify(state.fixed, text);
+  } catch (e) {
+    state.review = { error: e.message, name };
+    return;
+  }
+  state.review = { ...result, name };
+  announce(result.ok ? 'Batch matches.' : 'Differences found.');
+}
+
+function verification() {
+  const fixed = state.fixed;
+  const top = title('Verify CSV', button('reconcile', icon('back') + 'Back to reconciliation', 'plain'));
+  if (!fixed) return top + `<section class="empty"><h2>Resolve the source data first</h2>
+    <p>A trusted list of awards and destinations is needed to check another file.</p>
+    ${state.report && (state.report.missing || state.report.duplicated) && !state.errors.approvals ?
+      button('review', 'Review approvals', 'primary') : button('import', 'Import CSV', 'primary')}</section>`;
+  if (!state.review && !state.loading) inspect(fixed.csv, 'Generated preview · batch.csv');
+  const result = state.review;
+  let html = top + `<section class="verify-tools">
+    <label id="drop">${icon('upload')}<strong>Choose or drop a batch CSV</strong>
+      <small>Checked against your source files · 4 MiB max</small><input type="file" class="sr" data-kind="batch" accept=".csv,text/csv"></label>
+    <div><h2>Check a copy</h2><p>Choose your saved CSV to check the actual file. The preview and test copy stay in memory.</p>
+    <div class="buttons">${state.sample ? button('swap', icon('swap') + 'Swap two destinations') : ''}
+    ${button('restore', icon('reset') + 'Restore &amp; recheck', 'plain')}</div></div></section>`;
+  if (state.loading) return html + '<p role="status">Reading file…</p>';
+  if (result.error) return html + failure(result.name + ' · ' + result.error);
+  const ids = new Set(result.rows.map(r => r.award_id));
+  const records = result.ok ? result.rows : result.issues;
+  html += `<section class="review-result">
+    <div class="decision ${result.ok ? 'pass' : 'hold'}"><div><b>${icon(result.ok ? 'check' : 'error')}${result.ok ? 'PASS' : 'REJECT'}</b>
+      <strong>${esc(result.name)}</strong></div>
+      <strong>${result.rows.length} rows · ${money(result.total)} · ${ids.size} unique award IDs</strong>
+    </div>
+    <div class="result-body"><h2>${result.ok ? 'Every award and destination matches' : `${result.issues.length} difference${result.issues.length === 1 ? '' : 's'} found`}</h2>
+    ${records.slice(page * pageSize, (page + 1) * pageSize).map(r =>
+      `<div class="line"><b>${esc(r.award_id)}</b><span>${r.line ? 'Line ' + r.line : 'Absent'}</span><span>${result.ok ?
+        esc(r.winner_id) + ' · ' + money(r.amount_usd) + ' → ' + esc(r.payout_alias) : esc(r.reason)}</span></div>`).join('')}
+    ${pager(records.length)}</div></section>
+    <p class="hint">For a second implementation, run verify.py against the downloaded file and the three original CSVs. A match cannot prove account ownership.</p>`;
+  return html;
+}
+
+function experiments() {
+  const top = title('Experiments', button('reconcile', icon('back') + 'Back to reconciliation', 'plain'));
+  if (!state.sample) return top + `<div class="empty"><h2>These experiments use the six synthetic awards.</h2><p>Resetting clears all imported files.</p>${button('reset', 'Reset to sample')}</div>`;
+  if (!experiment) {
+    const fixed = Core.repair(state.report, state.data.approvals);
+    experiment = { fixed, counts: Core.counts(state.report.awards), perms: Core.permutations(fixed) };
+  }
+  const { counts, perms } = experiment;
+  return top + `<div class="labs">
+    <section><small>01 &nbsp; / &nbsp; Directory matches</small>
+    <h2>Can missing awards hide in the total?</h2>
+    <p>Give each winner zero, one or two matches. Keep only batches with ${state.report.awards.length} rows and ${money(state.report.total)}.</p>
+    <div class="stats"><div>${counts.tested}<small>Tested</small></div><div>${counts.passed}<small>Look right</small></div><div>${counts.incorrect}<small>Still wrong</small></div></div>
+    <p>Pick a pattern to trace it in an isolated simulation.</p>
+    <div class="patterns"><div>${state.report.awards.map(a => `<span>${esc(a.winner_id)}</span>`).join('')}<span>Result</span></div>
+    ${counts.patterns.map((p, i) => `<button data-action="pattern-${i}">${p.map(n => `<span class="n${n}">${n}</span>`).join('')}
+      <b>${p.every(n => n === 1) ? 'Correct' : p.every((n, j) => n === state.report.items[j].matches.length) ? 'Same counts' : 'Mismatch'}${icon('expand')}</b></button>`).join('')}</div></section>
+    <section><small>02 &nbsp; / &nbsp; Destination permutations</small>
+    <h2>What if every award ID is unique?</h2>
+    <p>Reassign the approved aliases in every possible order. Keep each award ID, winner and amount unchanged.</p>
+    <div class="stats"><div>${perms.tested}<small>Tested</small></div><div>${perms.passed}<small>Look right</small></div><div>${perms.incorrect}<small>Still wrong</small></div></div>
+    <p>Only ${perms.tested - perms.incorrect} arrangement matches all expected destinations.</p>
+    <div class="hist">${perms.histogram.map((count, i) => `<div><span>${i} wrong</span><span><i style="width:${100 * count / Math.max(...perms.histogram)}%"></i></span><b>${count}</b></div>`).join('')}</div>
+    ${state.fixed ? button('swap', icon('swap') + 'Swap two destinations', 'primary') : button('review', 'Review approvals to try a swap ' + icon('arrow'))}</section></div>
+    <p class="hint">Exhaustive for these synthetic awards and these two experiments only. These counts do not estimate real-world error rates.</p>`;
+}
+
+
+function save(name, text) {
+  const type = name.endsWith('.csv') ? 'text/csv' : 'application/json';
+  const url = URL.createObjectURL(new Blob([text], { type: type + ';charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function saveExample(name) {
+  if (sources.includes(name)) return save(name + '.csv', sample[name]);
+  const report = Core.join(CSV.parse('awards', sample.awards), CSV.parse('directory', sample.directory));
+  const fixed = Core.repair(report, CSV.parse('approvals', sample.approvals));
+  const text = name === 'naive' ? CSV.write('batch', report.rows) : name === 'swapped' ? Core.swap(fixed) : fixed.csv;
+  save(name + '.csv', text);
+}
+
+document.addEventListener('change', event => {
+  const input = event.target;
+  if (input.dataset.kind) loadFile(input.dataset.kind, input.files[0]);
+});
+workspace.addEventListener('dragover', event => {
+  if (event.target.closest('#drop')) event.preventDefault();
+});
+workspace.addEventListener('drop', event => {
+  if (event.target.closest('#drop')) {
+    event.preventDefault();
+    loadFile('batch', event.dataTransfer.files[0]);
+  }
+});
+
+document.querySelector('#brand').addEventListener('click', event => {
+  event.preventDefault();
+  show('reconcile');
+});
+
+document.addEventListener('click', event => {
+  const action = event.target.closest('button')?.dataset.action;
+  if (!action) return;
+  if (action.startsWith('example-')) return saveExample(action.slice(8));
+  if (action.startsWith('pattern-')) {
+    const pattern = experiment.counts.patterns[Number(action.slice(8))];
+    simulation = Core.join(state.report.awards, Core.simulate(experiment.fixed, pattern));
+    filter = false;
+    return show('reconcile');
+  }
+  switch (action) {
+    case 'reset':
+      dialog.close();
+      reset();
+      break;
+    case 'return':
+      simulation = null;
+      filter = false;
+      page = 0;
+      show('reconcile');
+      break;
+    case 'experiments':
+      simulation = null;
+      show(action);
+      break;
+    case 'reconcile':
+    case 'verify':
+      show(action);
+      break;
+    case 'all':
+    case 'exceptions':
+      filter = action === 'exceptions';
+      page = 0;
+      render();
+      break;
+    case 'prev':
+    case 'next':
+      page += action === 'prev' ? -1 : 1;
+      show(tab);
+      break;
+    case 'import':
+      importer();
+      break;
+    case 'close':
+      dialog.close();
+      break;
+    case 'review':
+      reviewApprovals();
+      break;
+    case 'apply':
+      apply();
+      dialog.close();
+      filter = false;
+      page = 0;
+      show('reconcile');
+      announce('Approvals applied. All awards verified.');
+      break;
+    case 'undo':
+      announce('');
+      request++;
+      state.loading = false;
+      state.fixed = state.review = null;
+      show('reconcile');
+      break;
+    case 'download':
+      save('batch.csv', state.fixed.csv);
+      break;
+    case 'audit':
+      save('audit.json', JSON.stringify(Core.audit(state.report, state.fixed), null, 2));
+      break;
+    case 'swap':
+    case 'restore':
+      request++;
+      state.loading = false;
+      if (action === 'swap') inspect(Core.swap(state.fixed), 'Swapped copy · A05 ↔ A06');
+      else inspect(state.fixed.csv, 'Generated preview · batch.csv');
+      show('verify');
+      break;
+  }
+});
+
+reset();
+</script>
+</body>
+</html>
