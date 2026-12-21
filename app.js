@@ -48,6 +48,7 @@ function reset(name = 'six') {
 
 function rebuild() {
   const { awards, directory } = state.data;
+  state.order = null;
   state.report = state.fixed = state.review = state.uploaded = state.error = null;
   filter = false;
   if (!awards || !directory) return;
@@ -87,11 +88,12 @@ function show(next, traceIndex) {
 
 function render(traceIndex) {
   for (const el of document.querySelectorAll('nav button')) {
-    el.setAttribute('aria-current', el.dataset.action === tab ? 'page' : 'false');
+    el.setAttribute('aria-current', el.dataset.action === (tab === 'order' ? 'experiments' : tab) ? 'page' : 'false');
   }
   document.querySelector('[data-action="import"]').disabled = Boolean(simulation);
   document.querySelector('nav [data-action="verify"]').disabled = Boolean(simulation);
-  workspace.innerHTML = tab === 'experiments' ? experiments() : tab === 'verify' ? verification() : reconcile();
+  workspace.innerHTML = tab === 'order' ? orderPanel() :
+    tab === 'experiments' ? experiments() : tab === 'verify' ? verification() : reconcile();
   if (workspace.querySelector('.trace')) mountTrace(traceIndex);
   if (workspace.querySelector('.result-body')) mountResult();
 }
@@ -214,7 +216,8 @@ function reconcile() {
   const action = simulation ? button('return', icon('back') + 'Return to original batch') :
     state.data.awards ? button('experiments', icon('flask') + (state.sample === 'six' ? 'Find other batches that look correct' : 'Find a hidden imbalance'), 'link') :
     button('import', icon('file') + 'Manage files');
-  let html = title('Payout reconciliation', action);
+  let html = title('Payout reconciliation', canTestOrder() ?
+    `<div class="order-links">${action}${button('order', icon('swap') + 'Test row order')}</div>` : action);
   html += caseContext();
   if (!report) {
     const msg = Object.values(state.errors)[0] || state.error;
@@ -515,6 +518,7 @@ function verification() {
     <div><h2>Test the approved batch</h2><p>Try a change on a copy. Drop your saved CSV to check the actual file.</p>
     <div class="buttons">${state.sample === 'six' ? button('swap', icon('swap') + 'Swap two destinations', 'primary') : ''}
     ${canSwap ? button('choose-swap', 'Pick a pair') : ''}
+    ${canTestOrder() ? button('order', 'Test row order') : ''}
     ${state.sample === 'nea' ? button('reports', 'Compare NEA reports', 'primary') : ''}
     ${button('restore', icon('reset') + 'Recheck approved CSV', 'plain')}</div></div></section>`;
   if (state.uploaded && result !== state.uploaded) {
@@ -559,8 +563,102 @@ function focusResult() {
   if (rect.top < 0 || rect.top + Math.min(rect.height, 380) > innerHeight) result.scrollIntoView();
 }
 
+function canTestOrder() {
+  return !simulation && state.report?.duplicated && (state.sample || state.fixed);
+}
+
+function orderPanel() {
+  const top = title('Directory order test', button('reconcile', icon('back') + 'Back to reconciliation', 'plain'));
+  const { report } = state;
+  const fixed = state.fixed || Core.repair(report, state.data.approvals);
+  const test = state.order ||= { probe: Order.probe(report, fixed), swapped: false };
+  const { probe, swapped } = test;
+  if (!probe) return top + `<section class="empty"><h2>Only repeated copies of the same alias</h2>
+    <p>Changing their order cannot change the first match. Duplicate transfers still require review.</p>
+    ${button('reconcile', 'See the award trace', 'primary')}</section>`;
+
+  const { before, after, winner, approved, affected, cents, choices, stable } = probe;
+  const first = swapped ? after : before;
+  const second = swapped ? before : after;
+  let review;
+  try { review = Core.verify(fixed, swapped ? probe.swappedCsv : probe.originalCsv); }
+  catch (error) { return top + failure('First-match test copy · ' + error.message); }
+  const reference = fixed.approvals.find(a => a.winner_id === winner).reference;
+  const wrong = first.payout_alias !== approved;
+  const line = (number, row) => `<div class="order-line"><span>${number}</span><code>${esc(row.winner_id)}</code><b>${esc(row.payout_alias)}</b></div>`;
+  const count = affected.length;
+  const pick = choices.length > 1 ? `<label>Winner <select id="order-winner">
+    ${choices.map((id, i) => `<option value="${i}" ${winner === id ? 'selected' : ''}>${esc(id)}</option>`).join('')}
+  </select></label>` : '';
+  const summary = review.ok ? 'This ordering happens to match.' :
+    `${review.issues.length} wrong destination${review.issues.length === 1 ? '' : 's'} in this batch.`;
+  const run = state.fixed ? button('order-check', 'Verify this copy ' + icon('arrow')) :
+    button('review', 'Review approvals to verify ' + icon('arrow'));
+  let html = top + `<section class="order-panel">
+    <div class="order-question"><div><small>${esc(winner)} · ${count === 1 ? 'Award ' + esc(affected[0].award_id) : count + ' awards'}</small>
+      <h2>Where does ${money(cents)} go if you reorder two lines?</h2></div>${pick}</div>
+    <div class="order-grid">
+      <div class="order-source">
+        <div class="order-caption"><b>directory.csv</b><span>${swapped ? 'Reordered copy' : 'Original order'}</span></div>
+        ${line(before.line, first)}${line(after.line, second)}
+        ${button('order-flip', icon('swap') + (swapped ? 'Restore line order' : `Swap lines ${before.line} and ${after.line}`), 'primary')}
+      </div>
+      <div class="order-paths">
+        <div class="order-path ${wrong ? 'hold' : 'pass'}">
+          <div><b>First match</b><small>Take the first alias in the file</small></div>
+          <strong>${esc(first.payout_alias)}</strong><span>${icon(wrong ? 'error' : 'check')}${wrong ? 'Wrong alias' : 'Matches'}</span>
+        </div>
+        <div class="order-path ${stable ? 'pass' : 'hold'}">
+          <div><b>By approval</b><small>Reference · ${esc(reference)}</small></div>
+          <strong>${esc(approved)}</strong><span>${icon(stable ? 'check' : 'error')}${stable ? 'Unchanged' : 'Changed'}</span>
+        </div>
+      </div>
+    </div>
+    <div class="order-verdict"><div><small>First match · whole batch</small>
+      <b>${review.rows.length} rows · ${money(review.total)} · ${summary}</b></div>${run}</div>
+    ${checks(review)}
+  </section>
+  <p class="hint">Only complete directory rows move. Both methods use approvals for missing entries. First match ignores approvals when multiple aliases exist. Your files stay unchanged.</p>`;
+  const exposure = test.exposure ||= Order.exposure(report, fixed);
+  const share = `${exposure.numerator}/${exposure.denominator}`;
+  if (state.sample === 'six') {
+    const stats = test.stats ||= Order.census(report, fixed);
+    const bar = (label, passed) => `<div class="order-bar"><b>${label}</b><div><i style="width:${100 * passed / stats.orders}%"></i></div><span>${passed} pass · ${stats.orders - passed} fail</span></div>`;
+    html += `<section class="order-stats"><h2>Same ${report.directory.length} records. All ${stats.orders} orders.</h2>
+      <p>${stats.totals_passed} orders preserve the count and total. Picking the first match produces ${stats.distinct_outputs} different batches.</p>
+      ${bar('First match', stats.first_passed)}${bar('By approval', stats.approved_passed)}
+      <details><summary>Why does only ${share} pass? Reproduce with SQLite</summary>
+        <p>For each of the ${exposure.winners} winners with competing aliases, the approved alias must come first. Under a uniform shuffle, multiply each winner’s fraction of approved rows. That gives ${stats.first_passed} of ${stats.orders} orders.</p>
+        <p>Run <code>python order_probe.py</code> in the repository. SQLite independently runs both lookups for each order. This page calculates the counts in JavaScript. They describe this example only.</p>
+      </details></section>`;
+  } else {
+    const {distinct, winners, awards, cents} = exposure;
+    const digits = String(distinct).length;
+    html += `<section class="order-stats"><h2>${digits > 18 ? 'A ' + digits + '-digit number of' : distinct} possible first-match batches</h2>
+      <p>${awards} award${awards === 1 ? '' : 's'} for ${winners} winner${winners === 1 ? '' : 's'} could change destination (${money(cents)} in total).</p>
+      <details ${share.length < 40 ? 'open' : ''}><summary>How many directory orders agree with approvals?</summary>
+        <p>First match agrees in <b>${share}</b> of all orders. By approval gives the same batch in every order.</p>
+        ${digits > 18 ? `<p>Exact number of possible batches · ${distinct}</p>` : ''}
+        <p>Count every row order equally. For each winner, divide rows with the approved alias by all matching rows. Multiply these fractions once per winner. Missing entries use approvals in both methods.</p>
+      </details></section>`;
+  }
+  return html;
+}
+
+function checkOrderCopy() {
+  const { probe, swapped } = state.order;
+  request++;
+  state.loading = false;
+  inspect(swapped ? probe.swappedCsv : probe.originalCsv,
+    swapped ? `First match · swapped lines ${probe.before.line} and ${probe.after.line}` : 'First match · original directory');
+  show('verify');
+  focusResult();
+}
+
 function experiments() {
-  const top = title('Experiments', button('reconcile', icon('back') + 'Back to reconciliation', 'plain'));
+  const top = title('Experiments', `<div class="order-links">
+    ${canTestOrder() ? button('order', icon('swap') + 'Test row order') : ''}
+    ${button('reconcile', icon('back') + 'Back to reconciliation', 'plain')}</div>`);
   if (state.sample !== 'six') return top + findPanel();
   if (!experiment) {
     const fixed = Core.repair(state.report, state.data.approvals);
@@ -608,6 +706,14 @@ function saveExample(name) {
 document.addEventListener('change', event => {
   const input = event.target;
   if (input.matches('.case-picker')) return reset(input.value);
+  if (input.id === 'order-winner') {
+    const id = state.order.probe.choices[Number(input.value)];
+    const fixed = state.fixed || Core.repair(state.report, state.data.approvals);
+    state.order.probe = Order.probe(state.report, fixed, id);
+    state.order.swapped = false;
+    render();
+    workspace.querySelector('#order-winner')?.focus({ preventScroll: true });
+  }
   if (input.dataset.kind) loadFile(input.dataset.kind, input.files[0]);
 });
 workspace.addEventListener('dragover', event => {
@@ -661,6 +767,19 @@ document.addEventListener('click', event => {
       show('reconcile');
       break;
     }
+    case 'order':
+      show('order');
+      break;
+    case 'order-flip': {
+      state.order.swapped = !state.order.swapped;
+      render();
+      workspace.querySelector('[data-action="order-flip"]')?.focus({ preventScroll: true });
+      announce(workspace.querySelector('.order-verdict b')?.textContent || 'Cannot read this test copy.');
+      break;
+    }
+    case 'order-check':
+      checkOrderCopy();
+      break;
     case 'sources':
       sourceDownloads();
       break;
@@ -676,7 +795,8 @@ document.addEventListener('click', event => {
       break;
     case 'reconcile':
     case 'verify':
-      show(action);
+      if (action === 'verify' && tab === 'order' && state.fixed && state.order?.probe) checkOrderCopy();
+      else show(action);
       break;
     case 'import':
       importer();
@@ -697,6 +817,10 @@ document.addEventListener('click', event => {
       }
       dialog.close();
       filter = state.sample === 'nea';
+      if (tab === 'order') {
+        checkOrderCopy();
+        break;
+      }
       show(tab === 'reconcile' ? 'reconcile' : 'verify');
       announce('Approvals applied. All awards verified.');
       break;
@@ -704,7 +828,7 @@ document.addEventListener('click', event => {
       announce('');
       request++;
       state.loading = false;
-      state.fixed = state.review = state.uploaded = null;
+      state.order = state.fixed = state.review = state.uploaded = null;
       show('reconcile');
       break;
     case 'download':
@@ -774,3 +898,4 @@ document.addEventListener('click', event => {
 
 const initialCase = new URLSearchParams(location.search).get('case');
 reset(initialCase === 'nea' || initialCase === 'cup' ? initialCase : 'six');
+if (initialCase === 'order') show('order');

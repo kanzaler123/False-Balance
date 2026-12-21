@@ -272,7 +272,8 @@ dialog p, .empty p, .verify-tools p, .labs p { color: var(--muted); margin: 12px
 .result-body h2 { margin-bottom: 14px; font-size: 16px }
 .line { display: grid; grid-template-columns: 18% 19% 1fr; align-items: center; border-top: 1px solid var(--line); padding: 10px 0; font-size: 13px; overflow-wrap: anywhere }
 .line span:nth-child(2) { color: var(--muted); padding: 0 8px }
-.award b, .winner, .targets span span, .approval>*, .evidence>div, .line>*, .alert span { white-space: pre-wrap }
+.award b, .winner, .targets span span, .approval>*, .evidence>div, .line>*, .alert span,
+.order-question small, .order-line code, .order-line b, .order-path strong, .order-path small { white-space: pre-wrap }
 .labs { display: grid; grid-template-columns: 1fr 1fr; gap: 20px }
 .labs section { padding: 23px }
 .labs h2 { font-size: 20px; margin-top: 8px }
@@ -296,6 +297,66 @@ dialog p, .empty p, .verify-tools p, .labs p { color: var(--muted); margin: 12px
 .hist i { display: block; background: #8570c4; height: 100%; border-radius: 4px }
 .hist div:first-child i { background: var(--teal); min-width: 2px }
 .hist b { text-align: right }
+.order-panel, .order-stats { border: 1px solid var(--line); background: white; border-radius: 13px; overflow: hidden; overflow-wrap: anywhere }
+.order-question, .order-verdict, .order-caption, .order-line, .order-path, .order-bar { display: flex; align-items: center; gap: 12px }
+.order-question, .order-verdict, .order-caption { justify-content: space-between }
+.order-question { background: #123e38; color: white; padding: 17px 24px }
+.order-question small, .order-verdict small { display: block; color: #b8e1d6; font-weight: 600; letter-spacing: 1px; margin-bottom: 5px }
+.order-question h2 { font-size: 21px }
+.order-question label { max-width: 42%; font-size: 13px }
+.order-question select { margin-left: 5px; max-width: 100%; font-weight: 600 }
+.order-grid { display: grid; grid-template-columns: minmax(0, 38fr) minmax(0, 62fr); padding: 19px 24px; gap: 28px }
+.order-source { display: grid; gap: 6px }
+.order-caption { font-size: 13px; margin-bottom: 3px }
+.order-caption span { color: var(--muted) }
+.order-line { border-radius: 6px; padding: 8px 13px; background: var(--soft); font-size: 14px }
+.order-line:nth-child(2) { background: #f0ebff; box-shadow: inset 3px 0 var(--purple) }
+.order-line span { color: var(--muted); min-width: 28px; font-size: 12px }
+.order-line b { margin-left: auto }
+.order-source .primary { margin-top: 3px }
+.order-paths { display: grid; grid-template-rows: 1fr 1fr; gap: 10px }
+.order-path { border-radius: 8px; padding: 14px 18px; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) auto }
+.order-path b { color: var(--ink); font-size: 15px }
+.order-path small { display: block; color: #425b56; font-size: 12px; margin-top: 4px }
+.order-path strong { font-family: Consolas, monospace; font-size: 18px }
+.order-path span { display: inline-flex; gap: 5px; align-items: center; font-size: 13px; font-weight: 600; min-width: 100px }
+.order-verdict { border-top: 1px solid var(--line); padding: 12px 24px }
+.order-verdict small { color: var(--muted); font-size: 10px; margin-bottom: 2px }
+.order-panel .checks { border-bottom: 0 }
+.order-stats { margin: 15px 0 24px; padding: 18px 24px }
+.order-stats p { color: var(--muted); margin: 5px 0 12px; font-size: 13px }
+.order-stats summary { margin-top: 12px; font-size: 13px; font-weight: 600; color: var(--teal); list-style: inside disclosure-closed }
+.order-stats details[open] summary { list-style-type: disclosure-open }
+.order-bar { font-size: 13px; margin-top: 7px }
+.order-bar b { min-width: 94px }
+.order-bar span { min-width: 130px; text-align: right }
+.order-bar div { background: #ffcabd; flex: 1; height: 12px; border-radius: 4px; overflow: hidden }
+.order-bar i { display: block; background: var(--teal); height: 100% }
+@media (max-width: 960px) {
+  .order-grid { gap: 12px; padding: 15px }
+  .order-path { padding: 12px; gap: 6px; grid-template-columns: minmax(0,1fr) auto }
+  .order-path strong { grid-column: 1; grid-row: 2 }
+  .order-path span { grid-row: 1/3; grid-column: 2 }
+  .order-links { justify-content: end }
+}
+@media (max-width: 740px) {
+  .title .order-links { justify-content: start; gap: 5px 14px }
+  .title .order-links .outline { padding: 6px 9px }
+  .order-question, .order-verdict { padding: 13px; flex-wrap: wrap; gap: 6px }
+  .order-question label { max-width: 95% }
+  .order-question select { padding: 5px }
+  .order-question h2 { font-size: 17px }
+  .order-grid { grid-template-columns: minmax(0,1fr); padding: 12px }
+  .order-line { padding-block: 6px }
+  .order-path { grid-template-columns: minmax(0,1fr) auto; padding: 10px 12px }
+  .order-path b, .order-path strong { font-size: 14px }
+  .order-path small { margin-top: 0; font-size: 11px }
+  .order-path span { font-size: 12px; min-width: 0 }
+  .order-verdict b { font-size: 13px }
+  .order-stats { padding: 14px }
+  .order-bar { font-size: 12px; flex-wrap: wrap; justify-content: space-between; gap: 5px }
+  .order-bar div { flex-basis: 100%; order: 3 }
+}
 @media (min-width: 961px) and (max-height: 790px) {
   .title { margin: 19px 0 15px }
   .trace { padding: 18px 0 12px }
@@ -955,6 +1016,114 @@ if (typeof module === 'object') module.exports = NEA;
 })();
 </script>
 <script>
+(function () {
+  'use strict';
+
+  const CSV = typeof module === 'object' ? require('./csv.js') : globalThis.CSV;
+  const Core = typeof module === 'object' ? require('./core.js') : globalThis.Core;
+
+  function firstCsv(report, fixed) {
+    return CSV.write('batch', report.items.map((item, i) => item.outputs[0] || fixed.rows[i]));
+  }
+
+  function probe(report, fixed, winnerId) {
+    const candidates = new Map();
+    for (const {award, matches} of report.items) {
+      if (matches.some(row => row.payout_alias !== matches[0].payout_alias)) {
+        candidates.set(award.winner_id, matches);
+      }
+    }
+    const choices = [...candidates.keys()];
+    const winner = winnerId ?? choices[0];
+    const matches = candidates.get(winner);
+    if (!matches) return null;
+    const before = matches[0];
+    const approved = fixed.rows.find(row => row.winner_id === winner).payout_alias;
+    const after = matches.find(row => before.payout_alias === approved ?
+      row.payout_alias !== approved : row.payout_alias === approved);
+    const directory = [...report.directory];
+    const first = directory.indexOf(before), second = directory.indexOf(after);
+    [directory[first], directory[second]] = [after, before];
+    const directoryCsv = CSV.write('directory', directory);
+    const swapped = Core.join(report.awards, directory);
+    const affected = report.awards.filter(row => row.winner_id === winner);
+    return {
+      winner, choices, before, after, approved, affected,
+      cents: affected.reduce((sum, row) => sum + row.amount_usd, 0),
+      originalCsv: firstCsv(report, fixed), swappedCsv: firstCsv(swapped, fixed), directoryCsv,
+      stable: Core.repair(swapped, fixed.approvals).csv === fixed.csv
+    };
+  }
+
+  function census(report, fixed, observe) {
+    if (report.awards.length !== 6 || report.directory.length !== 6) {
+      throw new Error('The directory experiment requires six awards and six directory entries.');
+    }
+    const directory = [...report.directory];
+    const outputs = new Set();
+    const wrong = {};
+    let orders = 0, totals = 0, passed = 0, stable = 0;
+    function visit(index) {
+      if (index < directory.length) {
+        for (let i = index; i < directory.length; i++) {
+          [directory[index], directory[i]] = [directory[i], directory[index]];
+          visit(index + 1);
+          [directory[index], directory[i]] = [directory[i], directory[index]];
+        }
+        return;
+      }
+      const joined = Core.join(report.awards, directory);
+      const csv = firstCsv(joined, fixed);
+      const first = Core.verify(fixed, csv);
+      const approved = Core.repair(joined, fixed.approvals);
+      if (observe) observe(directory, first.rows, approved.rows);
+      orders++;
+      outputs.add(csv);
+      if (first.totalsMatch && Core.verify(fixed, approved.csv).totalsMatch) totals++;
+      if (first.ok) passed++;
+      if (approved.csv === fixed.csv) stable++;
+      const count = first.issues.length;
+      wrong[count] = (wrong[count] || 0) + 1;
+    }
+    visit(0);
+    return {
+      orders, rows: report.awards.length, total_cents: report.total, totals_passed: totals,
+      distinct_outputs: outputs.size, first_passed: passed, first_failed: orders - passed,
+      wrong_histogram: wrong, approved_passed: stable
+    };
+  }
+
+  function exposure(report, fixed) {
+    const seen = new Set(), variable = new Set();
+    let numerator = 1n, denominator = 1n, distinct = 1n;
+    for (const [i, {award, matches}] of report.items.entries()) {
+      if (matches.length < 2 || seen.has(award.winner_id)) continue;
+      seen.add(award.winner_id);
+      const aliases = new Set(matches.map(row => row.payout_alias));
+      if (aliases.size === 1) continue;
+      variable.add(award.winner_id);
+      // Each winner has an independent relative order. Repeated aliases count as separate rows.
+      const approved = fixed.rows[i].payout_alias;
+      numerator *= BigInt(matches.filter(row => row.payout_alias === approved).length);
+      denominator *= BigInt(matches.length);
+      distinct *= BigInt(aliases.size);
+    }
+    let a = numerator, b = denominator;
+    while (b) [a, b] = [b, a % b];
+    const affected = report.awards.filter(row => variable.has(row.winner_id));
+    return {
+      numerator: numerator / a, denominator: denominator / a, distinct,
+      winners: variable.size, awards: affected.length,
+      cents: affected.reduce((sum, row) => sum + row.amount_usd, 0)
+    };
+  }
+
+  const Order = {probe, census, exposure};
+  if (typeof module === 'object') module.exports = Order;
+  else globalThis.Order = Order;
+})();
+</script>
+<script>
 'use strict';
 
 const workspace = document.querySelector('#workspace');
@@ -1005,6 +1174,7 @@ function reset(name = 'six') {
 
 function rebuild() {
   const { awards, directory } = state.data;
+  state.order = null;
   state.report = state.fixed = state.review = state.uploaded = state.error = null;
   filter = false;
   if (!awards || !directory) return;
@@ -1044,11 +1214,12 @@ function show(next, traceIndex) {
 
 function render(traceIndex) {
   for (const el of document.querySelectorAll('nav button')) {
-    el.setAttribute('aria-current', el.dataset.action === tab ? 'page' : 'false');
+    el.setAttribute('aria-current', el.dataset.action === (tab === 'order' ? 'experiments' : tab) ? 'page' : 'false');
   }
   document.querySelector('[data-action="import"]').disabled = Boolean(simulation);
   document.querySelector('nav [data-action="verify"]').disabled = Boolean(simulation);
-  workspace.innerHTML = tab === 'experiments' ? experiments() : tab === 'verify' ? verification() : reconcile();
+  workspace.innerHTML = tab === 'order' ? orderPanel() :
+    tab === 'experiments' ? experiments() : tab === 'verify' ? verification() : reconcile();
   if (workspace.querySelector('.trace')) mountTrace(traceIndex);
   if (workspace.querySelector('.result-body')) mountResult();
 }
@@ -1171,7 +1342,8 @@ function reconcile() {
   const action = simulation ? button('return', icon('back') + 'Return to original batch') :
     state.data.awards ? button('experiments', icon('flask') + (state.sample === 'six' ? 'Find other batches that look correct' : 'Find a hidden imbalance'), 'link') :
     button('import', icon('file') + 'Manage files');
-  let html = title('Payout reconciliation', action);
+  let html = title('Payout reconciliation', canTestOrder() ?
+    `<div class="order-links">${action}${button('order', icon('swap') + 'Test row order')}</div>` : action);
   html += caseContext();
   if (!report) {
     const msg = Object.values(state.errors)[0] || state.error;
@@ -1472,6 +1644,7 @@ function verification() {
     <div><h2>Test the approved batch</h2><p>Try a change on a copy. Drop your saved CSV to check the actual file.</p>
     <div class="buttons">${state.sample === 'six' ? button('swap', icon('swap') + 'Swap two destinations', 'primary') : ''}
     ${canSwap ? button('choose-swap', 'Pick a pair') : ''}
+    ${canTestOrder() ? button('order', 'Test row order') : ''}
     ${state.sample === 'nea' ? button('reports', 'Compare NEA reports', 'primary') : ''}
     ${button('restore', icon('reset') + 'Recheck approved CSV', 'plain')}</div></div></section>`;
   if (state.uploaded && result !== state.uploaded) {
@@ -1516,8 +1689,102 @@ function focusResult() {
   if (rect.top < 0 || rect.top + Math.min(rect.height, 380) > innerHeight) result.scrollIntoView();
 }
 
+function canTestOrder() {
+  return !simulation && state.report?.duplicated && (state.sample || state.fixed);
+}
+
+function orderPanel() {
+  const top = title('Directory order test', button('reconcile', icon('back') + 'Back to reconciliation', 'plain'));
+  const { report } = state;
+  const fixed = state.fixed || Core.repair(report, state.data.approvals);
+  const test = state.order ||= { probe: Order.probe(report, fixed), swapped: false };
+  const { probe, swapped } = test;
+  if (!probe) return top + `<section class="empty"><h2>Only repeated copies of the same alias</h2>
+    <p>Changing their order cannot change the first match. Duplicate transfers still require review.</p>
+    ${button('reconcile', 'See the award trace', 'primary')}</section>`;
+
+  const { before, after, winner, approved, affected, cents, choices, stable } = probe;
+  const first = swapped ? after : before;
+  const second = swapped ? before : after;
+  let review;
+  try { review = Core.verify(fixed, swapped ? probe.swappedCsv : probe.originalCsv); }
+  catch (error) { return top + failure('First-match test copy · ' + error.message); }
+  const reference = fixed.approvals.find(a => a.winner_id === winner).reference;
+  const wrong = first.payout_alias !== approved;
+  const line = (number, row) => `<div class="order-line"><span>${number}</span><code>${esc(row.winner_id)}</code><b>${esc(row.payout_alias)}</b></div>`;
+  const count = affected.length;
+  const pick = choices.length > 1 ? `<label>Winner <select id="order-winner">
+    ${choices.map((id, i) => `<option value="${i}" ${winner === id ? 'selected' : ''}>${esc(id)}</option>`).join('')}
+  </select></label>` : '';
+  const summary = review.ok ? 'This ordering happens to match.' :
+    `${review.issues.length} wrong destination${review.issues.length === 1 ? '' : 's'} in this batch.`;
+  const run = state.fixed ? button('order-check', 'Verify this copy ' + icon('arrow')) :
+    button('review', 'Review approvals to verify ' + icon('arrow'));
+  let html = top + `<section class="order-panel">
+    <div class="order-question"><div><small>${esc(winner)} · ${count === 1 ? 'Award ' + esc(affected[0].award_id) : count + ' awards'}</small>
+      <h2>Where does ${money(cents)} go if you reorder two lines?</h2></div>${pick}</div>
+    <div class="order-grid">
+      <div class="order-source">
+        <div class="order-caption"><b>directory.csv</b><span>${swapped ? 'Reordered copy' : 'Original order'}</span></div>
+        ${line(before.line, first)}${line(after.line, second)}
+        ${button('order-flip', icon('swap') + (swapped ? 'Restore line order' : `Swap lines ${before.line} and ${after.line}`), 'primary')}
+      </div>
+      <div class="order-paths">
+        <div class="order-path ${wrong ? 'hold' : 'pass'}">
+          <div><b>First match</b><small>Take the first alias in the file</small></div>
+          <strong>${esc(first.payout_alias)}</strong><span>${icon(wrong ? 'error' : 'check')}${wrong ? 'Wrong alias' : 'Matches'}</span>
+        </div>
+        <div class="order-path ${stable ? 'pass' : 'hold'}">
+          <div><b>By approval</b><small>Reference · ${esc(reference)}</small></div>
+          <strong>${esc(approved)}</strong><span>${icon(stable ? 'check' : 'error')}${stable ? 'Unchanged' : 'Changed'}</span>
+        </div>
+      </div>
+    </div>
+    <div class="order-verdict"><div><small>First match · whole batch</small>
+      <b>${review.rows.length} rows · ${money(review.total)} · ${summary}</b></div>${run}</div>
+    ${checks(review)}
+  </section>
+  <p class="hint">Only complete directory rows move. Both methods use approvals for missing entries. First match ignores approvals when multiple aliases exist. Your files stay unchanged.</p>`;
+  const exposure = test.exposure ||= Order.exposure(report, fixed);
+  const share = `${exposure.numerator}/${exposure.denominator}`;
+  if (state.sample === 'six') {
+    const stats = test.stats ||= Order.census(report, fixed);
+    const bar = (label, passed) => `<div class="order-bar"><b>${label}</b><div><i style="width:${100 * passed / stats.orders}%"></i></div><span>${passed} pass · ${stats.orders - passed} fail</span></div>`;
+    html += `<section class="order-stats"><h2>Same ${report.directory.length} records. All ${stats.orders} orders.</h2>
+      <p>${stats.totals_passed} orders preserve the count and total. Picking the first match produces ${stats.distinct_outputs} different batches.</p>
+      ${bar('First match', stats.first_passed)}${bar('By approval', stats.approved_passed)}
+      <details><summary>Why does only ${share} pass? Reproduce with SQLite</summary>
+        <p>For each of the ${exposure.winners} winners with competing aliases, the approved alias must come first. Under a uniform shuffle, multiply each winner’s fraction of approved rows. That gives ${stats.first_passed} of ${stats.orders} orders.</p>
+        <p>Run <code>python order_probe.py</code> in the repository. SQLite independently runs both lookups for each order. This page calculates the counts in JavaScript. They describe this example only.</p>
+      </details></section>`;
+  } else {
+    const {distinct, winners, awards, cents} = exposure;
+    const digits = String(distinct).length;
+    html += `<section class="order-stats"><h2>${digits > 18 ? 'A ' + digits + '-digit number of' : distinct} possible first-match batches</h2>
+      <p>${awards} award${awards === 1 ? '' : 's'} for ${winners} winner${winners === 1 ? '' : 's'} could change destination (${money(cents)} in total).</p>
+      <details ${share.length < 40 ? 'open' : ''}><summary>How many directory orders agree with approvals?</summary>
+        <p>First match agrees in <b>${share}</b> of all orders. By approval gives the same batch in every order.</p>
+        ${digits > 18 ? `<p>Exact number of possible batches · ${distinct}</p>` : ''}
+        <p>Count every row order equally. For each winner, divide rows with the approved alias by all matching rows. Multiply these fractions once per winner. Missing entries use approvals in both methods.</p>
+      </details></section>`;
+  }
+  return html;
+}
+
+function checkOrderCopy() {
+  const { probe, swapped } = state.order;
+  request++;
+  state.loading = false;
+  inspect(swapped ? probe.swappedCsv : probe.originalCsv,
+    swapped ? `First match · swapped lines ${probe.before.line} and ${probe.after.line}` : 'First match · original directory');
+  show('verify');
+  focusResult();
+}
+
 function experiments() {
-  const top = title('Experiments', button('reconcile', icon('back') + 'Back to reconciliation', 'plain'));
+  const top = title('Experiments', `<div class="order-links">
+    ${canTestOrder() ? button('order', icon('swap') + 'Test row order') : ''}
+    ${button('reconcile', icon('back') + 'Back to reconciliation', 'plain')}</div>`);
   if (state.sample !== 'six') return top + findPanel();
   if (!experiment) {
     const fixed = Core.repair(state.report, state.data.approvals);
@@ -1565,6 +1832,14 @@ function saveExample(name) {
 document.addEventListener('change', event => {
   const input = event.target;
   if (input.matches('.case-picker')) return reset(input.value);
+  if (input.id === 'order-winner') {
+    const id = state.order.probe.choices[Number(input.value)];
+    const fixed = state.fixed || Core.repair(state.report, state.data.approvals);
+    state.order.probe = Order.probe(state.report, fixed, id);
+    state.order.swapped = false;
+    render();
+    workspace.querySelector('#order-winner')?.focus({ preventScroll: true });
+  }
   if (input.dataset.kind) loadFile(input.dataset.kind, input.files[0]);
 });
 workspace.addEventListener('dragover', event => {
@@ -1618,6 +1893,19 @@ document.addEventListener('click', event => {
       show('reconcile');
       break;
     }
+    case 'order':
+      show('order');
+      break;
+    case 'order-flip': {
+      state.order.swapped = !state.order.swapped;
+      render();
+      workspace.querySelector('[data-action="order-flip"]')?.focus({ preventScroll: true });
+      announce(workspace.querySelector('.order-verdict b')?.textContent || 'Cannot read this test copy.');
+      break;
+    }
+    case 'order-check':
+      checkOrderCopy();
+      break;
     case 'sources':
       sourceDownloads();
       break;
@@ -1633,7 +1921,8 @@ document.addEventListener('click', event => {
       break;
     case 'reconcile':
     case 'verify':
-      show(action);
+      if (action === 'verify' && tab === 'order' && state.fixed && state.order?.probe) checkOrderCopy();
+      else show(action);
       break;
     case 'import':
       importer();
@@ -1654,6 +1943,10 @@ document.addEventListener('click', event => {
       }
       dialog.close();
       filter = state.sample === 'nea';
+      if (tab === 'order') {
+        checkOrderCopy();
+        break;
+      }
       show(tab === 'reconcile' ? 'reconcile' : 'verify');
       announce('Approvals applied. All awards verified.');
       break;
@@ -1661,7 +1954,7 @@ document.addEventListener('click', event => {
       announce('');
       request++;
       state.loading = false;
-      state.fixed = state.review = state.uploaded = null;
+      state.order = state.fixed = state.review = state.uploaded = null;
       show('reconcile');
       break;
     case 'download':
@@ -1731,6 +2024,7 @@ document.addEventListener('click', event => {
 
 const initialCase = new URLSearchParams(location.search).get('case');
 reset(initialCase === 'nea' || initialCase === 'cup' ? initialCase : 'six');
+if (initialCase === 'order') show('order');
 </script>
 </body>
 </html>
