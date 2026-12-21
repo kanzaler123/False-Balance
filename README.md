@@ -4,7 +4,7 @@
 
 Six awards. Six transfers. $500 on both sides. Who got left out?
 
-[**Try it in your browser**](https://kanzaler123.github.io/False-Balance/) · [**Watch 59 seconds**](https://kanzaler123.github.io/False-Balance/walkthrough.mp4) · [**Open 1,288 grants**](https://kanzaler123.github.io/False-Balance/?case=nea) · [**Download the standalone HTML**](https://github.com/kanzaler123/False-Balance/releases/latest/download/False-Balance.html) · [**Complete ZIP**](https://github.com/kanzaler123/False-Balance/releases/latest/download/False-Balance.zip)
+[**Try it in your browser**](https://kanzaler123.github.io/False-Balance/) · [**Watch 59 seconds**](https://kanzaler123.github.io/False-Balance/walkthrough.mp4) · [**Swap two directory rows**](https://kanzaler123.github.io/False-Balance/?case=order) · [**Open 1,288 grants**](https://kanzaler123.github.io/False-Balance/?case=nea) · [**Download the standalone HTML**](https://github.com/kanzaler123/False-Balance/releases/latest/download/False-Balance.html) · [**Complete ZIP**](https://github.com/kanzaler123/False-Balance/releases/latest/download/False-Balance.zip)
 
 The live page loads static files. Reviews run in your browser. For offline use, save `False-Balance.html` and open it in a modern browser. If your browser shows the source, use **Save link as** or extract the ZIP and double-click `index.html`. The whole demo works offline. No install, account, API key or payment connection.
 
@@ -19,6 +19,21 @@ The live page loads static files. Reviews run in your browser. For offline use, 
 
 **What a pass means.** The batch agrees with the supplied awards, directory and approvals. The tool cannot authenticate approvals, confirm that an alias belongs to a winner, detect a consistently wrong source, or confirm a bank transfer. The award recipients, aliases and injected errors are synthetic. No payments are made.
 
+## Can sorting change who gets paid?
+
+[Open the directory test](https://kanzaler123.github.io/False-Balance/?case=order) and click **Swap lines 2 and 3**. No cell values change. A lookup that takes the first match now sends A02's $55 to `oak-now` instead of `oak-old`. Approval OK-102 selects `oak-now` in both orders. Select W03 and try again. **Verify this copy** checks the whole batch, including W02.
+
+Both policies use the same approvals for missing entries. Only the rule for ambiguous entries changes. Across all 720 orders of the six original directory rows, both preserve six awards and $500.
+
+| Policy | No wrong destinations | One wrong | Two wrong |
+| --- | ---: | ---: | ---: |
+| First matching directory entry | 180 | 360 | 180 |
+| Use the approved alias | 720 | 0 | 0 |
+
+W02 and W03 each have two different aliases. Both approved rows come first in just ½ × ½ of the orders. The four possible batches each occur 180 times. This measures sensitivity to sorting on one synthetic directory. It says nothing about how often real payments fail.
+
+**Try your own directory.** After applying approvals, select **Test row order**. [order.js](order.js) computes the exact fraction of orders that agree with approvals without enumerating permutations. Under a uniform shuffle, different winners' rows have independent relative orders. Multiply the fraction of matching rows with the approved alias for each ambiguous winner. Multiply the number of distinct aliases per winner to count possible batches. A winner with several awards contributes one choice. The amount shown covers awards whose destination could change.
+
 ## One command to challenge the result
 
 Run `node judge.js` from the repository root. [judge.js](judge.js) generates each CSV and sends only its contents to a [Python checker](check_experiments.py). Python writes and rereads each file, independently builds the ledger from the source CSVs and reports affected IDs. Both implementations must match the expected result in every case. A mismatch makes the command fail.
@@ -30,6 +45,24 @@ Run `node judge.js` from the repository root. [judge.js](judge.js) generates eac
 | Reorder six correct rows | 720 | 720 | 720 | 720 | 720 |
 
 The award ledger checks every award ID exactly once, with the right winner and amount. Full verification adds the destination. All 2,169 verdicts agreed, including one header-only file rejected by both parsers. The other 2,168 cases also agreed on the affected IDs. The three groups share a valid original. These experiments describe this six-award sample only. They do not estimate real error rates.
+
+The same command also runs the **input directory** experiment above. JavaScript and [SQLite](order_probe.py) build both policies for each permutation. The test pairs orders by original source lines and compares all 8,640 destination choices. Reordering an already correct **output file** is the separate control in the last row of the table.
+
+To inspect the actual SQLite outputs, choose a new or empty folder and run
+
+```sh
+python order_probe.py --out order-evidence
+python verify.py examples/awards.csv examples/directory.csv examples/approvals.csv order-evidence/first.csv
+python verify.py examples/awards.csv order-evidence/directory-swapped.csv examples/approvals.csv order-evidence/first-swapped.csv
+python verify.py examples/awards.csv examples/directory.csv examples/approvals.csv order-evidence/approved.csv
+```
+
+Expect a rejection for A02 (exit 1), then two passes (exit 0). The SQLite script uses the Python verifier's source reader and comparison rules. No database server is needed.
+
+Two optional reproductions gave the same 180 / 360 / 180 split and 720 approved passes. Both run on the supplied example from the repository root. They illustrate the consequences of choosing the first match when several rows qualify. Neither tool is required by the app or its test suite.
+
+- [pandas 2.3.3](tools/order_pandas.py) · `python tools/order_pandas.py` uses `drop_duplicates(keep="first")` and a many-to-one merge. It sends each distinct batch to `verify.py`.
+- [Desktop Excel 16.0 on Windows](tools/order_excel.ps1) · `.\tools\order_excel.ps1` in PowerShell runs 8,640 `IFNA` / exact `VLOOKUP` formulas in a temporary workbook. PowerShell compares the aliases with `correct.csv`. It stops if Excel is already running and closes its own workbook without saving.
 
 ## Beyond the six-row example
 
@@ -87,12 +120,12 @@ node build.js
 Open `index.html` directly for the source version or `False-Balance.html` for the single-file build. Tests use Node.js 20+ and Python on PATH (`python` on Windows, `python3` elsewhere). No package installation is required. The build checks that the three embedded examples agree with the source CSVs and inlines the scripts and styles.
 
 - [csv.js](csv.js) parses bounded physical lines, retains source locations and writes CSV. [core.js](core.js) reconstructs the inner join, applies approved choices, checks serialized batches and computes the experiments. [app.js](app.js) controls the in-memory workspace, evidence views, simulations and downloads.
-- The automated suite includes 81 generated directory comparisons against a nested-loop join, malformed inputs, equal awards, repeated winners, conflicting approvals, a 25-million-row expansion blocked before allocation, both complete enumerations and cross-language tests. Python receives the JavaScript output and detects deletion, duplication, a one-cent edit and swapped destinations.
+- The automated suite includes 81 generated directory comparisons against a nested-loop join, malformed inputs, equal awards, repeated winners, conflicting approvals, a 25-million-row expansion blocked before allocation, directory orders and exact fractions for 2,500 winners and cross-language tests. Python receives the JavaScript output and detects deletion, duplication, a one-cent edit and swapped destinations.
 - To check stale state manually, repair the sample and open **Verify CSV**. Replace the directory through **Import CSV** with an invalid file. The previous pass and export controls must disappear. Reload both original sources. The sample approvals must no longer be available.
 
 ### Local acceptance
 
-[Recheck Windows and Linux runs](https://github.com/kanzaler123/False-Balance/actions/workflows/check.yml). All 26 tests passed with Node.js 24.18.0 and Python 3.12.9 on Windows. An offline Chrome 159 run exercised the standalone file at widths of 320, 375, 390, 768, 1024 and 1366 CSS pixels. It covered the approval and undo path, a real CSV download checked by Python, audit JSON, candidate upload and drop, swap and recovery, all seven simulations, pagination and invalid replacement files. The run recorded no HTTP requests or browser console errors. These were desktop browser viewport checks. Both extra cases also passed when their three original CSVs and actual browser download were checked by Python.
+[Recheck Windows and Linux runs](https://github.com/kanzaler123/False-Balance/actions/workflows/check.yml). All 35 tests passed with Node.js 24.18.0 and Python 3.12.9 on Windows. An offline Chrome 159 run exercised the standalone file at widths of 320, 375, 390, 768, 1024 and 1366 CSS pixels. It covered the approval and undo path, a real CSV download checked by Python, audit JSON, candidate upload and drop, swap and recovery, switching directory orders and winners, all seven simulations, pagination and invalid replacement files. The run recorded no HTTP requests or browser console errors. These were desktop browser viewport checks. Both extra cases also passed when their three original CSVs and actual browser download were checked by Python.
 
 ## AI assistance
 
