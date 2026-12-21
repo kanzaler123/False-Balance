@@ -14,10 +14,10 @@ The live page loads static files. Reviews run in your browser. For offline use, 
 
 1. Expand **A02**. Lines 2 and 3 in the directory both matched W02. A01 and A04 disappeared entirely. The missing $40 + $90 exactly cancels the extra $55 + $75.
 2. Select **Review 4 exceptions**. Inspect the four approval references, then choose **Apply approvals**. Download **Batch CSV** and **Audit JSON**. The originals stay unchanged.
-3. Open **Verify CSV**. Drop the downloaded file back in. Click **Swap two destinations** to check a copy with A05 and A06 reversed. Six unique award IDs and $500 still pass the simple checks. Two destination mismatches now block the copy. **Restore & recheck** returns to the original export.
+3. Open **Verify CSV**. Drop the downloaded file back in. Click **Swap two destinations** to check a copy with A05 and A06 reversed. Six unique award IDs and $500 still pass the simple checks. Two destination mismatches now block the copy. **Recheck approved CSV** checks the original export text. **View uploaded result** brings back the verdict for the file you supplied.
 4. Open **Experiments** and try a different match pattern. The simulation cannot approve or export. Return to the original batch at any time.
 
-**What a pass means.** The batch agrees with the supplied awards, directory and approvals. The tool cannot authenticate approvals, confirm that an alias belongs to a winner, detect a consistently wrong source, or confirm a bank transfer. All examples are synthetic. No payments are made.
+**What a pass means.** The batch agrees with the supplied awards, directory and approvals. The tool cannot authenticate approvals, confirm that an alias belongs to a winner, detect a consistently wrong source, or confirm a bank transfer. The award recipients, aliases and injected errors are synthetic. No payments are made.
 
 ## One command to challenge the result
 
@@ -45,6 +45,8 @@ For a larger independent control, `python tools/stress.py` generates 1,000 award
 ## Review another batch
 
 Open **Import CSV** to download examples or load the first two files. Load approvals last if exceptions exist. Replacing either source clears earlier approvals, downloads and review results. Choose **Verify CSV** after resolving the source ledger to check any candidate.
+
+Long lists show 25 records per page. Search within the current view or enter a page number. Filters only change what you see. Approval checks and exports always cover the whole batch. On a rejected file, select a linked award ID to open its source lines. **Back to results** restores your query, page and selected difference. The three result labels distinguish an **Approved preview** in memory, an **Uploaded file** read from your device and a **Test copy**.
 
 | File | Exact headers | Rule |
 | --- | --- | --- |
