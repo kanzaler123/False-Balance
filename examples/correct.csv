@@ -1,0 +1,7 @@
+award_id,winner_id,amount_usd,payout_alias
+A01,W01,40.00,elm
+A02,W02,55.00,oak-now
+A03,W03,75.00,lime-now
+A04,W04,90.00,maple
+A05,W05,110.00,cedar
+A06,W06,130.00,pine
