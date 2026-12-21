@@ -48,6 +48,17 @@ test('Python rebuilds the ledger and accepts the browser export in either row or
   checkCLI(t, sample, example('naive'), 1, 'A01', 'A02', 'A03', 'A04');
 });
 
+test('Python confirms both additional repairs and locates the published amount difference', t => {
+  const Cases = require('./cases.js');
+  const data = require('./nea.js');
+  const cup = Cases.championship();
+  checkCLI(t, cup, repair(cup).csv, 0, '$2000.00');
+  const grants = Cases.grants(data.release);
+  const fixed = repair(grants);
+  checkCLI(t, grants, fixed.csv, 0, '1288 rows', '$32223055.00');
+  checkCLI(t, grants, Cases.revision(fixed, data.updated), 1, 'G0299', '$32213055.00', '1 differences');
+});
+
 test('Python detects a deletion, a duplicate, a penny edit and a destination swap', t => {
   const fixed = repair(sample);
   const rows = fixed.rows;

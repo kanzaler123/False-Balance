@@ -93,6 +93,8 @@
     const expected = new Map(fixed.rows.map(row => [row.award_id, row]));
     const firstLine = new Map();
     const issues = [];
+    let awardsMatch = rows.length === fixed.rows.length;
+    let aliasesMatch = awardsMatch;
     for (const actual of rows) {
       const {award_id, line} = actual;
       const wanted = expected.get(award_id);
@@ -102,6 +104,7 @@
       } else {
         firstLine.set(award_id, line);
       }
+      if (!wanted || problems.length) awardsMatch = aliasesMatch = false;
       if (!wanted) {
         problems.push('Unknown award ID');
       } else {
@@ -111,7 +114,9 @@
         if (actual.amount_usd !== wanted.amount_usd) {
           problems.push('Expected ' + dollars(wanted.amount_usd) + ', found ' + dollars(actual.amount_usd));
         }
+        if (problems.length) awardsMatch = false;
         if (actual.payout_alias !== wanted.payout_alias) {
+          aliasesMatch = false;
           problems.push('Expected alias ' + wanted.payout_alias + ', found ' + actual.payout_alias);
         }
       }
@@ -120,7 +125,9 @@
     for (const award_id of expected.keys()) {
       if (!firstLine.has(award_id)) issues.push({award_id, line: null, reason: 'Missing award.'});
     }
-    return {ok: issues.length === 0, rows, total: total(rows), issues};
+    const sum = total(rows);
+    const totalsMatch = rows.length === fixed.rows.length && sum === total(fixed.rows);
+    return {ok: issues.length === 0, rows, total: sum, totalsMatch, awardsMatch, aliasesMatch, issues};
   }
 
   function audit(report, fixed) {
@@ -144,10 +151,13 @@
     };
   }
 
-  function swap(fixed) {
+  function swap(fixed, first = 'A05', second = 'A06') {
     const rows = fixed.rows.map(row => ({...row}));
-    const a = rows.find(row => row.award_id === 'A05');
-    const b = rows.find(row => row.award_id === 'A06');
+    const a = rows.find(row => row.award_id === first);
+    const b = rows.find(row => row.award_id === second);
+    if (!a || !b || a.payout_alias === b.payout_alias) {
+      throw new Error('Choose two awards with different destinations.');
+    }
     [a.payout_alias, b.payout_alias] = [b.payout_alias, a.payout_alias];
     return CSV.write('batch', rows);
   }
