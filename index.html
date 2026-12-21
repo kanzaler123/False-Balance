@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>False Balance · Payout reconciliation</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="shell bar">
+    <a href="#reconcile" id="brand" class="brand" aria-label="False Balance home">
+      <svg viewBox="0 0 36 36" width="35" height="35" aria-hidden="true"><rect x="0" y="0" width="36" height="36" rx="9" fill="#103d37"/><path d="M7 11h21M7 18h11m6 0h4M7 25h21" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><circle cx="21" cy="18" r="3.3" fill="#ffb464"/></svg>
+      False Balance
+    </a>
+    <nav aria-label="Workspace">
+      <button data-action="reconcile">Reconcile</button>
+      <button data-action="verify">Verify CSV</button>
+      <button data-action="experiments">Experiments</button>
+    </nav>
+    <div class="tools">
+      <span class="offline"><i></i>Offline</span>
+      <button class="plain" data-action="reset" title="Restore the synthetic example"><span data-icon="reset"></span>Reset</button>
+      <button class="outline" data-action="import"><span data-icon="upload"></span>Import CSV</button>
+    </div>
+  </div>
+</header>
+<main class="shell" id="workspace" tabindex="-1"></main>
+<div role="status" class="sr" id="notice"></div>
+<dialog id="modal" aria-labelledby="modal-title"></dialog>
+<template id="sample-awards">award_id,winner_id,amount_usd
+A01,W01,40.00
+A02,W02,55.00
+A03,W03,75.00
+A04,W04,90.00
+A05,W05,110.00
+A06,W06,130.00
+</template>
+<template id="sample-directory">winner_id,payout_alias
+W02,oak-old
+W02,oak-now
+W03,lime-now
+W03,lime-old
+W05,cedar
+W06,pine
+</template>
+<template id="sample-approvals">winner_id,approved_alias,reference
+W01,elm,OK-101
+W02,oak-now,OK-102
+W03,lime-now,OK-103
+W04,maple,OK-104
+</template>
+<script src="csv.js"></script>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
