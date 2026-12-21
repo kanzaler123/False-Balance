@@ -180,7 +180,7 @@ def main(paths):
     issues = list(differences(ledger, batch))
     status = "FAIL" if issues else "PASS"
     total = usd(sum(row["amount_usd"] for row in batch))
-    print(f"{status} | {len(batch)} rows | {total} | {len(issues)} differences")
+    print(f"{status} | {len(batch)} rows | {total} | {len(issues)} difference{'' if len(issues) == 1 else 's'}")
     for issue in issues:
         print(issue)
     return 1 if issues else 0

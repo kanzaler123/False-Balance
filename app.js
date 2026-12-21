@@ -386,7 +386,9 @@ function verification() {
       `<div class="line"><b>${esc(r.award_id)}</b><span>${r.line ? 'Line ' + r.line : 'Absent'}</span><span>${result.ok ?
         esc(r.winner_id) + ' · ' + money(r.amount_usd) + ' → ' + esc(r.payout_alias) : esc(r.reason)}</span></div>`).join('')}
     ${pager(records.length)}</div></section>
-    <p class="hint">For a second implementation, run verify.py against the downloaded file and the three original CSVs. A match cannot prove account ownership.</p>`;
+    ${result.reportCopy ? `<div class="comparison">${button('comparison', icon('download') + 'Comparison CSV · test only')}
+      <p>Run verify.py with the three NEA source files and this comparison CSV to reproduce the mismatch. The original batch.csv still passes.</p></div>` :
+      '<p class="hint">For a second implementation, run verify.py against the downloaded file and the three original CSVs. A match cannot prove account ownership.</p>'}`;
   return html;
 }
 
@@ -493,6 +495,7 @@ document.addEventListener('click', event => {
       show('reconcile');
       break;
     case 'experiments':
+      if (simulation) filter = state.sample === 'nea';
       simulation = null;
       show(action);
       break;
@@ -556,6 +559,9 @@ document.addEventListener('click', event => {
       show('verify');
       break;
     }
+    case 'comparison':
+      save('NEA-comparison-only.csv', Cases.revision(state.fixed, NEA.updated));
+      break;
     case 'reports':
       request++;
       state.loading = false;
@@ -574,4 +580,5 @@ document.addEventListener('click', event => {
   }
 });
 
-reset();
+const initialCase = new URLSearchParams(location.search).get('case');
+reset(initialCase === 'nea' || initialCase === 'cup' ? initialCase : 'six');

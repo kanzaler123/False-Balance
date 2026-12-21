@@ -100,20 +100,20 @@ Approvals Profile  : 180 rows (1-to-1 with 180 exceptional winners)
 [PASS] valid_shuffled       | exit=0 (expected 0) | rows=1000 | affected=(none)
        verify.py -> PASS | 1000 rows | $735192.57 | 0 differences
 [PASS] delete_row           | exit=1 (expected 1) | rows=999  | affected=009
-       verify.py -> FAIL | 999 rows | $734992.57 | 1 differences
+       verify.py -> FAIL | 999 rows | $734992.57 | 1 difference
                     009: missing
 [PASS] duplicate_row        | exit=1 (expected 1) | rows=1001 | affected=A00634
-       verify.py -> FAIL | 1001 rows | $735518.09 | 1 differences
+       verify.py -> FAIL | 1001 rows | $735518.09 | 1 difference
                     A00634: duplicate on batch lines 392, 892
 [PASS] one_cent_edit        | exit=1 (expected 1) | rows=1000 | affected=A00443
-       verify.py -> FAIL | 1000 rows | $735192.58 | 1 differences
+       verify.py -> FAIL | 1000 rows | $735192.58 | 1 difference
                     A00443 line 61: amount_usd expected '$0.05', got '$0.06'
 [PASS] swap_payout_aliases  | exit=1 (expected 1) | rows=1000 | affected=A00864, A00965
        verify.py -> FAIL | 1000 rows | $735192.57 | 2 differences
                     A00864 line 29: payout_alias expected 'payout_00300', got 'acct_00310'
                     A00965 line 591: payout_alias expected 'acct_00310', got 'payout_00300'
 [PASS] replace_winner       | exit=1 (expected 1) | rows=1000 | affected=A00352
-       verify.py -> FAIL | 1000 rows | $735192.57 | 1 differences
+       verify.py -> FAIL | 1000 rows | $735192.57 | 1 difference
                     A00352 line 743: winner_id expected 'W00180', got 'W00429'
 ------------------------------------------------------------------
 OVERALL: PASS (7/7 scenarios verified)

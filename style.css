@@ -18,6 +18,8 @@ select { color: var(--ink); font: inherit; border: 1px solid #c9d8d4; border-rad
 .context, .report-note { background: #edf4f1; padding: 12px 16px; color: #385953; font-size: 13px }
 .context { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; border-radius: 9px; justify-content: space-between }
 .context button { flex: none }
+.comparison { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 14px 0; font-size: 12px; color: var(--muted) }
+.comparison p { flex: 1 1 230px }
 .summary.large .metric strong { font-size: clamp(14px, 1.5vw, 20px); gap: 5px; overflow-wrap: anywhere }
 .summary.large .metric { padding-inline: 14px }
 .buttons { flex-wrap: wrap }

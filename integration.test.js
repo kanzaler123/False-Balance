@@ -56,7 +56,7 @@ test('Python confirms both additional repairs and locates the published amount d
   const grants = Cases.grants(data.release);
   const fixed = repair(grants);
   checkCLI(t, grants, fixed.csv, 0, '1288 rows', '$32223055.00');
-  checkCLI(t, grants, Cases.revision(fixed, data.updated), 1, 'G0299', '$32213055.00', '1 differences');
+  checkCLI(t, grants, Cases.revision(fixed, data.updated), 1, 'G0299', '$32213055.00', '1 difference');
 });
 
 test('Python detects a deletion, a duplicate, a penny edit and a destination swap', t => {
