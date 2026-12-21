@@ -22,6 +22,54 @@
   background: #f7f9f9;
   font-variant-numeric: tabular-nums;
 }
+select { color: var(--ink); font: inherit; border: 1px solid #c9d8d4; border-radius: 7px; padding: 8px; background: white; cursor: pointer }
+.case-picker { color: #195f52; font-size: 12px; line-height: 1.45; font-weight: 600; padding: 6px; max-width: 205px; background: #edf5f1 }
+.context, .report-note { background: #edf4f1; padding: 12px 16px; color: #385953; font-size: 13px }
+.context { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; border-radius: 9px; justify-content: space-between }
+.context button { flex: none }
+.summary.large .metric strong { font-size: clamp(14px, 1.5vw, 20px); gap: 5px; overflow-wrap: anywhere }
+.summary.large .metric { padding-inline: 14px }
+.buttons { flex-wrap: wrap }
+.choices { display: grid; gap: 15px }
+.choices select { display: block; width: 100%; margin-top: 4px }
+.choices label { min-width: 0 }
+#swap-message { color: var(--red) }
+dialog pre { overflow-wrap: anywhere; white-space: pre-wrap; padding: 12px; background: var(--soft); border-radius: 7px; font-size: 12px }
+.checks { display: grid; grid-template-columns: 1fr 1.5fr 1fr; font-weight: 550; border-block: 1px solid var(--line); background: #fafcfc }
+.checks>div, .checks b { display: flex; align-items: center; gap: 6px; font-size: 13px }
+.checks>div { justify-content: space-between; padding: 14px 22px }
+.checks>div+div { border-left: 1px solid var(--line) }
+.good { color: var(--teal) }
+.proof { background: white; border-radius: 12px; border: 1px solid var(--line); padding: 25px }
+.proof h2 { margin-top: 10px; font-size: 21px }
+.proof p { color: var(--muted); margin: 12px 0; max-width: 85ch }
+.proof .fine { margin: 20px 0 0 }
+.proof small { color: var(--muted); font-size: 11px; font-weight: 650; text-transform: uppercase; letter-spacing: 1px }
+.sides { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin: 20px 0 }
+.sides>div { padding: 16px; background: var(--soft); border-radius: 10px; display: flex; flex-direction: column; gap: 10px; min-width: 0 }
+.proof-line { display: grid; grid-template-columns: 2fr 1fr auto; gap: 8px; font-size: 13px; overflow-wrap: anywhere }
+.proof-line b { white-space: pre-wrap }
+.sides strong { margin-top: auto; border-top: 1px solid var(--line); padding-top: 10px }
+@media (min-width: 961px) {
+  .labs h2+p { min-height: 42px }
+}
+@media (max-width: 960px) {
+  .checks>div { padding: 12px; flex-wrap: wrap }
+  .title>div { flex-wrap: wrap }
+}
+@media (max-width: 740px) {
+  .context { flex-wrap: wrap; gap: 3px; padding: 10px; font-size: 12px }
+  .case-picker { max-width: 100%; font-size: 11px }
+  .total, .total div { flex-wrap: wrap }
+  .summary.large .metric { padding-inline: 9px }
+  .checks, .sides { grid-template-columns: 1fr }
+  .checks>div+div { border-left: none; border-top: 1px solid var(--line) }
+  .checks>div { padding: 8px 14px }
+  .checks>div, .checks b { font-size: 12px }
+  .proof { padding: 15px }
+  .proof h2 { font-size: 18px }
+  .proof-line { grid-template-columns: 1fr 1fr 1fr; font-size: 12px }
+}
 * { box-sizing: border-box }
 body, h1, h2, p { margin: 0 }
 button, input { font: inherit; color: inherit }
@@ -406,6 +454,8 @@ W04,maple,OK-104
     if (!value || value.trim() !== value || /[\x00-\x1f\x7f-\x9f]/.test(value)) {
       fail(key + ' must be nonempty without outer whitespace or control characters.');
     }
+    if (/^[\p{Default_Ignorable_Code_Point}\u2800]/u.test(value)) fail(key + ' must start with a visible character.');
+    if (/\p{Bidi_Control}/u.test(value)) fail(key + ' contains a bidirectional control character.');
     if (/^[=+@-]/.test(value)) fail(key + ' cannot start with =, +, - or @.');
     if (value.length > 256 || [...value].length > 128) fail(key + ' exceeds 128 characters.');
     return value;
@@ -567,6 +617,8 @@ W04,maple,OK-104
     const expected = new Map(fixed.rows.map(row => [row.award_id, row]));
     const firstLine = new Map();
     const issues = [];
+    let awardsMatch = rows.length === fixed.rows.length;
+    let aliasesMatch = awardsMatch;
     for (const actual of rows) {
       const {award_id, line} = actual;
       const wanted = expected.get(award_id);
@@ -576,6 +628,7 @@ W04,maple,OK-104
       } else {
         firstLine.set(award_id, line);
       }
+      if (!wanted || problems.length) awardsMatch = aliasesMatch = false;
       if (!wanted) {
         problems.push('Unknown award ID');
       } else {
@@ -585,7 +638,9 @@ W04,maple,OK-104
         if (actual.amount_usd !== wanted.amount_usd) {
           problems.push('Expected ' + dollars(wanted.amount_usd) + ', found ' + dollars(actual.amount_usd));
         }
+        if (problems.length) awardsMatch = false;
         if (actual.payout_alias !== wanted.payout_alias) {
+          aliasesMatch = false;
           problems.push('Expected alias ' + wanted.payout_alias + ', found ' + actual.payout_alias);
         }
       }
@@ -594,7 +649,9 @@ W04,maple,OK-104
     for (const award_id of expected.keys()) {
       if (!firstLine.has(award_id)) issues.push({award_id, line: null, reason: 'Missing award.'});
     }
-    return {ok: issues.length === 0, rows, total: total(rows), issues};
+    const sum = total(rows);
+    const totalsMatch = rows.length === fixed.rows.length && sum === total(fixed.rows);
+    return {ok: issues.length === 0, rows, total: sum, totalsMatch, awardsMatch, aliasesMatch, issues};
   }
 
   function audit(report, fixed) {
@@ -618,10 +675,13 @@ W04,maple,OK-104
     };
   }
 
-  function swap(fixed) {
+  function swap(fixed, first = 'A05', second = 'A06') {
     const rows = fixed.rows.map(row => ({...row}));
-    const a = rows.find(row => row.award_id === 'A05');
-    const b = rows.find(row => row.award_id === 'A06');
+    const a = rows.find(row => row.award_id === first);
+    const b = rows.find(row => row.award_id === second);
+    if (!a || !b || a.payout_alias === b.payout_alias) {
+      throw new Error('Choose two awards with different destinations.');
+    }
     [a.payout_alias, b.payout_alias] = [b.payout_alias, a.payout_alias];
     return CSV.write('batch', rows);
   }
@@ -694,7 +754,144 @@ W04,maple,OK-104
 <script>
 'use strict';
 
+const NEA = {
+  release: [
+    {"category": "Challenge America", "amounts": [10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000]},
+    {"category": "Grants for Arts Projects - Artist Communities", "amounts": [20000, 65000, 15000, 40000, 30000, 15000, 35000, 15000, 20000, 15000, 20000, 25000, 30000, 20000, 30000, 15000, 13000, 15000, 15000, 30000, 20000, 15000, 15000, 25000, 40000, 15000, 20000, 10000, 15000, 20000, 10000, 30000, 25000, 10000, 15000, 15000, 25000, 15000, 35000, 15000]},
+    {"category": "Grants for Arts Projects - Arts Education", "amounts": [25000, 60000, 45000, 15000, 50000, 30000, 100000, 50000, 30000, 75000, 45000, 10000, 25000, 25000, 37000, 50000, 40000, 25000, 11000, 20000, 50000, 35000, 20000, 30000, 25000, 25000, 30000, 50000, 50000, 100000, 15000, 30000, 30000, 20000, 30000, 40000, 30000, 50000, 30000, 50000, 40000, 20000, 20000, 20000, 40000, 30000, 30000, 10000, 25000, 30000, 30000, 15000, 25000, 20000, 15000, 50000, 30000, 50000, 30000, 25000, 15000, 15000, 20000, 20000, 40000, 50000, 12000, 30000, 50000, 35000, 15200, 10000, 40000, 75000, 30000, 45000, 40000, 15000]},
+    {"category": "Grants for Arts Projects - Dance", "amounts": [30000, 50000, 60000, 20000, 25000, 35000, 70000, 15000, 15000, 10000, 35000, 28000, 25000, 10000, 40000, 30000, 20000, 42000, 15000, 15000, 10000, 20000, 15000, 15000, 40000, 15000, 20000, 38000, 45000, 15000, 100000, 40000, 35000, 35000, 20000, 18000, 10000, 20000, 10000, 15000, 20000, 18000, 35000, 35000, 70000, 15000, 15000, 20000, 20000, 70000, 20000, 45000, 20000, 15000, 30000, 24000, 70000, 10000, 15000, 40000, 20000, 20000, 18000, 10000, 48000, 18000, 35000, 20000, 30000, 30000, 10000, 15000, 40000, 18000, 20000, 50000, 15000, 20000, 30000, 20000, 60000]},
+    {"category": "Grants for Arts Projects - Design", "amounts": [25000, 25000, 25000, 20000, 25000, 35000, 25000, 20000, 50000, 30000, 25000, 25000, 40000, 30000, 30000, 40000, 25000, 25000, 20000, 20000, 40000, 25000, 25000, 35000, 30000, 25000, 30000, 30000, 35000, 20000, 40000, 20000, 30000, 25000, 25000, 40000, 25000, 40000, 40000, 45000, 25000, 25000]},
+    {"category": "Grants for Arts Projects - Folk & Traditional Arts", "amounts": [40000, 65000, 16000, 15000, 12000, 40000, 10000, 12000, 50000, 30000, 20000, 32000, 10000, 10000, 65000, 20000, 18000, 25000, 15000, 22000, 43000, 30000, 23000, 30000, 25000, 48000, 21000, 54000, 34000, 20000, 30000, 15000, 50000, 30000, 10000, 42000, 25000, 10000, 20000, 30000, 20000, 32000, 44000, 24000, 20000, 25000, 30000]},
+    {"category": "Grants for Arts Projects - Literary Arts", "amounts": [45000, 20000, 40000, 10000, 20000, 45000, 15000, 40000, 35000, 15000, 60000, 15000, 50000, 15000, 15000, 40000, 60000, 20000, 25000, 15000, 25000, 50000, 15000, 15000, 35000, 15000, 20000, 15000, 10000, 15000, 10000, 30000, 25000, 35000, 15000, 30000, 15000, 20000, 15000, 15000, 15000, 35000, 20000, 15000]},
+    {"category": "Grants for Arts Projects - Local Arts Agencies", "amounts": [50000, 20000, 20000, 50000, 20000, 25000, 75000, 30000, 20000, 20000, 10000, 20000, 20000, 20000, 20000, 30000, 50000, 25000, 80000, 20000, 30000, 30000, 30000, 40000, 20000, 50000, 25000, 25000, 75000, 25000, 20000, 40000, 11250, 20000, 25000, 20000, 30000, 20000, 14850, 50000, 20000, 35000, 25000, 30000, 40000, 20000, 50000, 50000, 10000, 25000]},
+    {"category": "Grants for Arts Projects - Media Arts", "amounts": [20000, 25000, 30000, 100000, 17500, 30000, 20000, 95000, 20000, 20000, 20000, 35000, 30000, 30000, 100000, 20000, 60000, 30000, 35000, 15000, 20000, 30000, 30000, 20000, 25000, 20000, 20000, 30000, 15000, 20000, 35000, 35000, 30000, 30000, 30000, 20000, 30000, 30000, 30000, 30000, 20000, 100000, 25000, 30000, 25000, 25000, 25000, 35000, 30000, 30000, 20000, 30000, 40000, 20000, 25000, 20000, 35000, 20000, 25000, 30000, 20000, 45000, 30000, 30000, 20000, 20000, 25000, 25000, 25000, 20000, 25000, 30000, 35000, 20000, 25000, 30000, 25000, 25000, 20000, 55000, 20000, 20000]},
+    {"category": "Grants for Arts Projects - Museums", "amounts": [30000, 30000, 65000, 25000, 25000, 40000, 40000, 30000, 30000, 50000, 50000, 30000, 30000, 30000, 30000, 30000, 40000, 40000, 35000, 30000, 35000, 30000, 35000, 50000, 35000, 55000, 35000, 45000, 40000, 30000, 30000, 35000, 30000, 30000, 50000, 25000, 40000, 35000, 50000, 40000, 30000, 35000, 30000, 40000, 35000, 55000]},
+    {"category": "Grants for Arts Projects - Music", "amounts": [20000, 20000, 30000, 25000, 25000, 15000, 100000, 45000, 20000, 15000, 20000, 70000, 20000, 100000, 15000, 15000, 20000, 15000, 15000, 35000, 40000, 100000, 15000, 30000, 20000, 20000, 15000, 15000, 25000, 20000, 20000, 30000, 50000, 10000, 25000, 15000, 20000, 15000, 15000, 15000, 15000, 15000, 20000, 40000, 15000, 40000, 20000, 20000, 25000, 15000, 20000, 20000, 15000, 35000, 25000, 25000, 25000, 25000, 40000, 15000, 25000, 35000, 15000, 15000, 15000, 25000, 45000, 70000, 25000, 15000, 20000, 35000, 25000, 30000, 20000, 17500, 25000, 10000, 20000, 12500, 12500, 20000, 27000, 40000, 40000, 15000, 50000, 40000, 25000, 25000, 20000, 15000, 25000, 15000, 25000, 20000, 40000, 15000, 25000, 30000, 30000, 20000, 25000, 25000, 20000, 30000, 40000, 45000, 30000, 25000, 15000, 25000, 20000, 20000, 25000, 23000, 20000, 15000, 15000, 35000, 25000, 25000, 20000, 20000, 15000]},
+    {"category": "Grants for Arts Projects - Musical Theater", "amounts": [10000, 40000, 50000, 15000, 10000, 40000, 95000, 10000, 20000, 30000, 15000, 20000, 40000, 40000, 20000]},
+    {"category": "Grants for Arts Projects - Opera", "amounts": [25000, 20000, 15000, 25000, 25000, 30000, 17000, 35000, 15000, 17000, 20000, 15000, 30000, 20000, 60000, 25000, 25000, 30000, 25000, 15000, 20000, 25000, 25000, 35000, 22000, 35000, 22000, 30000, 65000, 35000, 25000, 15000, 30000, 25000, 15000, 55000, 35000, 25000]},
+    {"category": "Grants for Arts Projects - Presenting & Multidisciplinary Works", "amounts": [15000, 50000, 35000, 15000, 25000, 20000, 25000, 30000, 45000, 25000, 10000, 30000, 15000, 25000, 30000, 45000, 20000, 40000, 25000, 25000, 40000, 25000, 30000, 20000, 40000, 30000, 30000, 20000, 40000, 15000, 15000, 20000, 35000, 15000, 20000, 35000, 15000, 20000, 15000, 20000, 20000, 70000, 50000, 20000, 15000, 45000, 45000, 30000, 20000, 15000, 20000, 25000, 50000, 15000, 15000, 25000, 15000, 20000, 15000, 30000, 20000, 25000, 20000, 20000, 35000, 20000, 15000, 15000, 15000, 20000, 20000, 35000, 20000, 20000, 30000, 15000, 35000, 50000, 20000, 50000, 35000, 35000]},
+    {"category": "Grants for Arts Projects - Theater", "amounts": [20000, 10000, 20000, 10000, 20000, 50000, 20000, 15000, 75000, 40000, 50000, 15000, 30000, 25000, 20000, 50000, 40000, 60000, 40000, 40000, 15000, 15000, 30000, 75000, 30000, 20000, 20000, 10000, 20000, 20000, 20000, 25000, 20000, 20000, 30000, 20000, 20000, 25000, 15000, 10000, 25000, 35000, 50000, 60000, 25000, 20000, 30000, 20000, 20000, 20000, 25000, 30000, 25000, 10000, 30000, 10000, 15000, 25000, 35000, 15000, 25000, 20000, 25000, 25000, 20000, 60000, 15000, 50000, 50000, 25000, 15000, 20000, 40000, 30000, 40000, 20000, 20000, 20000, 35000, 15000, 25000, 30000, 30000, 15000, 20000, 20000, 10000, 15000, 30000, 25000, 20000, 25000, 20000, 40000, 30000, 14000, 40000, 40000, 15000, 15000, 30000, 50000, 20000, 55000, 50000, 30000, 15000, 30000, 15000, 20000, 50000, 30000, 10000, 15000, 30000, 10000, 20000]},
+    {"category": "Grants for Arts Projects - Visual Arts", "amounts": [20000, 25000, 35000, 25000, 35000, 35000, 30000, 30000, 20000, 20000, 25000, 20000, 25000, 25000, 30000, 40000, 20000, 35000, 25000, 30000, 25000, 30000, 20000, 20000, 25000, 35000, 30000, 30000, 30000, 35000, 35000, 20000, 20000, 20000, 10000, 45000, 25000, 40000, 20000, 30000, 50000, 25000, 30000, 30000, 20000, 30000, 30000, 35000, 25000, 45000, 20000, 20000, 30000, 30000, 20000, 20000, 35000, 30000, 30000, 25000, 25000, 25000, 20000, 25000, 30000, 20000, 25000, 45000, 25000, 20000, 25000]},
+    {"category": "Research Grants in the Arts - Research", "amounts": [15000, 35000, 80000, 50000, 85000, 50000, 99755, 70000, 90000, 90000, 50000, 45000, 20000, 35000, 80000, 25000, 75000, 30000]},
+    {"category": "Research Labs - Research", "amounts": [100000, 150000]},
+    {"category": "Literature Fellowships: Creative Writing - Literary Arts", "amounts": [25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000]},
+    {"category": "Literature Fellowships: Translation Projects - Literary Arts", "amounts": [15000, 15000, 20000, 20000, 20000, 15000, 15000, 20000, 20000, 25000, 15000, 20000, 25000, 15000, 15000, 15000, 20000, 15000]}
+  ],
+  updated: [
+    {"category": "Challenge America", "amounts": [10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000]},
+    {"category": "Grants for Arts Projects - Artist Communities", "amounts": [20000, 65000, 15000, 40000, 30000, 15000, 35000, 15000, 20000, 15000, 20000, 25000, 30000, 20000, 30000, 15000, 13000, 15000, 15000, 30000, 20000, 15000, 15000, 25000, 40000, 15000, 20000, 10000, 15000, 20000, 10000, 30000, 25000, 10000, 15000, 15000, 25000, 15000, 35000, 15000]},
+    {"category": "Grants for Arts Projects - Arts Education", "amounts": [25000, 50000, 45000, 15000, 50000, 30000, 100000, 50000, 30000, 75000, 45000, 10000, 25000, 25000, 37000, 50000, 40000, 25000, 11000, 20000, 50000, 35000, 20000, 30000, 25000, 25000, 30000, 50000, 50000, 100000, 15000, 30000, 30000, 20000, 30000, 40000, 30000, 50000, 30000, 50000, 40000, 20000, 20000, 20000, 40000, 30000, 30000, 10000, 25000, 30000, 30000, 15000, 25000, 20000, 15000, 50000, 30000, 50000, 30000, 25000, 15000, 15000, 20000, 20000, 40000, 50000, 12000, 30000, 50000, 35000, 15200, 10000, 40000, 75000, 30000, 45000, 40000, 15000]},
+    {"category": "Grants for Arts Projects - Dance", "amounts": [30000, 50000, 60000, 20000, 25000, 35000, 70000, 15000, 15000, 10000, 35000, 28000, 25000, 10000, 40000, 30000, 20000, 42000, 15000, 15000, 10000, 20000, 15000, 15000, 40000, 15000, 20000, 38000, 45000, 15000, 100000, 40000, 35000, 35000, 20000, 18000, 10000, 20000, 10000, 15000, 20000, 18000, 35000, 35000, 70000, 15000, 15000, 20000, 20000, 70000, 20000, 45000, 20000, 15000, 30000, 24000, 70000, 10000, 15000, 40000, 20000, 20000, 18000, 10000, 48000, 18000, 35000, 20000, 30000, 30000, 10000, 15000, 40000, 18000, 20000, 50000, 15000, 20000, 30000, 20000, 60000]},
+    {"category": "Grants for Arts Projects - Design", "amounts": [25000, 25000, 25000, 20000, 25000, 35000, 25000, 20000, 50000, 30000, 25000, 25000, 40000, 30000, 30000, 40000, 25000, 25000, 20000, 20000, 40000, 25000, 25000, 35000, 30000, 25000, 30000, 30000, 35000, 20000, 40000, 20000, 30000, 25000, 25000, 40000, 25000, 40000, 40000, 45000, 25000, 25000]},
+    {"category": "Grants for Arts Projects - Folk & Traditional Arts", "amounts": [40000, 65000, 16000, 15000, 12000, 40000, 10000, 12000, 50000, 30000, 20000, 32000, 10000, 10000, 65000, 20000, 18000, 25000, 15000, 22000, 43000, 30000, 23000, 30000, 25000, 48000, 21000, 54000, 34000, 20000, 30000, 15000, 50000, 30000, 10000, 42000, 25000, 10000, 20000, 30000, 20000, 32000, 44000, 24000, 20000, 25000, 30000]},
+    {"category": "Grants for Arts Projects - Literary Arts", "amounts": [45000, 20000, 40000, 10000, 20000, 45000, 15000, 40000, 35000, 15000, 60000, 15000, 50000, 15000, 15000, 40000, 60000, 20000, 25000, 15000, 25000, 50000, 15000, 15000, 35000, 15000, 20000, 15000, 10000, 15000, 10000, 30000, 25000, 35000, 15000, 30000, 15000, 20000, 15000, 15000, 15000, 35000, 20000, 15000]},
+    {"category": "Grants for Arts Projects - Local Arts Agencies", "amounts": [50000, 20000, 20000, 50000, 20000, 25000, 75000, 30000, 20000, 20000, 10000, 20000, 20000, 20000, 20000, 30000, 50000, 25000, 80000, 20000, 30000, 30000, 30000, 40000, 20000, 50000, 25000, 25000, 75000, 25000, 20000, 40000, 11250, 20000, 25000, 20000, 30000, 20000, 14850, 50000, 20000, 35000, 25000, 30000, 40000, 20000, 50000, 50000, 10000, 25000]},
+    {"category": "Grants for Arts Projects - Media Arts", "amounts": [20000, 25000, 30000, 100000, 17500, 30000, 20000, 95000, 20000, 20000, 20000, 35000, 30000, 30000, 100000, 20000, 60000, 30000, 35000, 15000, 20000, 30000, 30000, 20000, 25000, 20000, 20000, 30000, 15000, 20000, 35000, 35000, 30000, 30000, 30000, 20000, 30000, 30000, 30000, 30000, 20000, 100000, 25000, 30000, 25000, 25000, 25000, 35000, 30000, 30000, 20000, 30000, 40000, 20000, 25000, 20000, 35000, 20000, 25000, 30000, 20000, 45000, 30000, 30000, 20000, 20000, 25000, 25000, 25000, 20000, 25000, 30000, 35000, 20000, 25000, 30000, 25000, 25000, 20000, 55000, 20000, 20000]},
+    {"category": "Grants for Arts Projects - Museums", "amounts": [30000, 30000, 65000, 25000, 25000, 40000, 40000, 30000, 30000, 50000, 50000, 30000, 30000, 30000, 30000, 30000, 40000, 40000, 35000, 30000, 35000, 30000, 35000, 50000, 35000, 55000, 35000, 45000, 40000, 30000, 30000, 35000, 30000, 30000, 50000, 25000, 40000, 35000, 50000, 40000, 30000, 35000, 30000, 40000, 35000, 55000]},
+    {"category": "Grants for Arts Projects - Music", "amounts": [20000, 20000, 30000, 25000, 25000, 15000, 100000, 45000, 20000, 15000, 20000, 70000, 20000, 100000, 15000, 15000, 20000, 15000, 15000, 35000, 40000, 100000, 15000, 30000, 20000, 20000, 15000, 15000, 25000, 20000, 20000, 30000, 50000, 10000, 25000, 15000, 20000, 15000, 15000, 15000, 15000, 15000, 20000, 40000, 15000, 40000, 20000, 20000, 25000, 15000, 20000, 20000, 15000, 35000, 25000, 25000, 25000, 25000, 40000, 15000, 25000, 35000, 15000, 15000, 15000, 25000, 45000, 70000, 25000, 15000, 20000, 35000, 25000, 30000, 20000, 17500, 25000, 10000, 20000, 12500, 12500, 20000, 27000, 40000, 40000, 15000, 50000, 40000, 25000, 25000, 20000, 15000, 25000, 15000, 25000, 20000, 40000, 15000, 25000, 30000, 30000, 20000, 25000, 25000, 20000, 30000, 40000, 45000, 30000, 25000, 15000, 25000, 20000, 20000, 25000, 23000, 20000, 15000, 15000, 35000, 25000, 25000, 20000, 20000, 15000]},
+    {"category": "Grants for Arts Projects - Musical Theater", "amounts": [10000, 40000, 50000, 15000, 10000, 40000, 95000, 10000, 20000, 30000, 15000, 20000, 40000, 40000, 20000]},
+    {"category": "Grants for Arts Projects - Opera", "amounts": [25000, 20000, 15000, 25000, 25000, 30000, 17000, 35000, 15000, 17000, 20000, 15000, 30000, 20000, 60000, 25000, 25000, 30000, 25000, 15000, 20000, 25000, 25000, 35000, 22000, 35000, 22000, 30000, 65000, 35000, 25000, 15000, 30000, 25000, 15000, 55000, 35000, 25000]},
+    {"category": "Grants for Arts Projects - Presenting & Multidisciplinary Works", "amounts": [15000, 50000, 35000, 15000, 25000, 20000, 25000, 30000, 45000, 25000, 10000, 30000, 15000, 25000, 30000, 45000, 20000, 40000, 25000, 25000, 40000, 25000, 30000, 20000, 40000, 30000, 30000, 20000, 40000, 15000, 15000, 20000, 35000, 15000, 20000, 35000, 15000, 20000, 15000, 20000, 20000, 70000, 50000, 20000, 15000, 45000, 45000, 30000, 20000, 15000, 20000, 25000, 50000, 15000, 15000, 25000, 15000, 20000, 15000, 30000, 20000, 25000, 20000, 20000, 35000, 20000, 15000, 15000, 15000, 20000, 20000, 35000, 20000, 20000, 30000, 15000, 35000, 50000, 20000, 50000, 35000, 35000]},
+    {"category": "Grants for Arts Projects - Theater", "amounts": [20000, 10000, 20000, 10000, 20000, 50000, 20000, 15000, 75000, 40000, 50000, 15000, 30000, 25000, 20000, 50000, 40000, 60000, 40000, 40000, 15000, 15000, 30000, 75000, 30000, 20000, 20000, 10000, 20000, 20000, 20000, 25000, 20000, 20000, 30000, 20000, 20000, 25000, 15000, 10000, 25000, 35000, 50000, 60000, 25000, 20000, 30000, 20000, 20000, 20000, 25000, 30000, 25000, 10000, 30000, 10000, 15000, 25000, 35000, 15000, 25000, 20000, 25000, 25000, 20000, 60000, 15000, 50000, 50000, 25000, 15000, 20000, 40000, 30000, 40000, 20000, 20000, 20000, 35000, 15000, 25000, 30000, 30000, 15000, 20000, 20000, 10000, 15000, 30000, 25000, 20000, 25000, 20000, 40000, 30000, 14000, 40000, 40000, 15000, 15000, 30000, 50000, 20000, 55000, 50000, 30000, 15000, 30000, 15000, 20000, 50000, 30000, 10000, 15000, 30000, 10000, 20000]},
+    {"category": "Grants for Arts Projects - Visual Arts", "amounts": [20000, 25000, 35000, 25000, 35000, 35000, 30000, 30000, 20000, 20000, 25000, 20000, 25000, 25000, 30000, 40000, 20000, 35000, 25000, 30000, 25000, 30000, 20000, 20000, 25000, 35000, 30000, 30000, 30000, 35000, 35000, 20000, 20000, 20000, 10000, 45000, 25000, 40000, 20000, 30000, 50000, 25000, 30000, 30000, 20000, 30000, 30000, 35000, 25000, 45000, 20000, 20000, 30000, 30000, 20000, 20000, 35000, 30000, 30000, 25000, 25000, 25000, 20000, 25000, 30000, 20000, 25000, 45000, 25000, 20000, 25000]},
+    {"category": "Research Grants in the Arts - Research", "amounts": [15000, 35000, 80000, 50000, 85000, 50000, 99755, 70000, 90000, 90000, 50000, 45000, 20000, 35000, 80000, 25000, 75000, 30000]},
+    {"category": "Research Labs - Research", "amounts": [100000, 150000]},
+    {"category": "Literature Fellowships: Creative Writing - Literary Arts", "amounts": [25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000, 25000]},
+    {"category": "Literature Fellowships: Translation Projects - Literary Arts", "amounts": [15000, 15000, 20000, 20000, 20000, 15000, 15000, 20000, 20000, 25000, 15000, 20000, 25000, 15000, 15000, 15000, 20000, 15000]}
+  ]
+};
+
+if (typeof module === 'object') module.exports = NEA;
+</script>
+<script>
+(function () {
+  'use strict';
+
+  const CSV = typeof module === 'object' ? require('./csv.js') : globalThis.CSV;
+
+  function championship() {
+    return {
+      awards: 'award_id,winner_id,amount_usd\nSprint,Team-A,300\nPrecision,Team-B,300\nEndurance,Team-C,300\nFreestyle,Team-D,300\nOverall,Team-C,800\n',
+      directory: 'winner_id,payout_alias\nTeam-B,birch\nTeam-C,cedar\nTeam-D,maple-now\nTeam-D,maple-old\n',
+      approvals: 'winner_id,approved_alias,reference\nTeam-A,oak,DEMO-1\nTeam-D,maple-now,DEMO-2\n'
+    };
+  }
+
+  // A directory error affects every award belonging to that winner together.
+  function find(awards) {
+    const winners = new Map();
+    for (const row of awards) {
+      const id = row.winner_id;
+      if (!winners.has(id)) winners.set(id, {id, count: 0, cents: 0});
+      const w = winners.get(id);
+      w.count++;
+      w.cents += row.amount_usd;
+    }
+    const single = new Map();
+    let equal = null;
+    for (const w of winners.values()) {
+      const key = w.count + '/' + w.cents;
+      if (single.has(key)) equal ||= [single.get(key), w];
+      else single.set(key, w);
+    }
+
+    // One representative per distinct (count, cents) keeps equal-sum pairs disjoint.
+    const pool = [...single.values()].slice(0, 400);
+    const bounds = {scanned: pool.length, distinct: single.size, winners: winners.size};
+    const pairs = new Map();
+    for (let i = 0; i < pool.length; i++) {
+      for (let j = i + 1; j < pool.length; j++) {
+        const a = pool[i], b = pool[j];
+        const cents = a.cents + b.cents;
+        const key = (a.count + b.count) + '/' + cents;
+        if (single.has(key)) return {...bounds, missing: [single.get(key)], duplicated: [a, b], cents};
+        if (pairs.has(key)) return {...bounds, missing: pairs.get(key), duplicated: [a, b], cents};
+        pairs.set(key, [a, b]);
+      }
+    }
+    if (equal) return {...bounds, missing: [equal[0]], duplicated: [equal[1]], cents: equal[0].cents};
+    return {...bounds, cents: null};
+  }
+
+  function inject(awards, proof) {
+    const directory = [], approvals = [];
+    const winners = new Set(awards.map(row => row.winner_id));
+    let index = 0;
+    for (const winner_id of winners) {
+      const payout_alias = 'route-' + (++index);
+      const missing = proof.missing.some(w => w.id === winner_id);
+      const duplicate = proof.duplicated.some(w => w.id === winner_id);
+      if (!missing) directory.push({winner_id, payout_alias, line: directory.length + 2});
+      if (duplicate) directory.push({winner_id, payout_alias: 'other-' + index, line: directory.length + 2});
+      if (missing || duplicate) approvals.push({winner_id, approved_alias: payout_alias, reference: 'DEMO-' + index});
+    }
+    return {awards: CSV.write('awards', awards), directory: CSV.write('directory', directory),
+      approvals: CSV.write('approvals', approvals)};
+  }
+
+  function grants(categories) {
+    const awards = categories.flatMap(c => c.amounts).map((dollars, i) => {
+      const id = String(i + 1).padStart(4, '0');
+      return {award_id: 'G' + id, winner_id: 'W' + id, amount_usd: dollars * 100};
+    });
+    return inject(awards, find(awards));
+  }
+
+  function revision(fixed, categories) {
+    const amounts = categories.flatMap(c => c.amounts);
+    return CSV.write('batch', fixed.rows.map((row, i) => ({...row, amount_usd: amounts[i] * 100})));
+  }
+
+  const Cases = {championship, find, inject, grants, revision};
+  if (typeof module === 'object') module.exports = Cases;
+  else globalThis.Cases = Cases;
+})();
+</script>
+<script>
+'use strict';
+
 const workspace = document.querySelector('#workspace');
+if (location.protocol !== 'file:') document.querySelector('.offline').lastChild.textContent = 'On device';
 const dialog = document.querySelector('#modal');
 const pageSize = 25;
 const sources = ['awards', 'directory', 'approvals'];
@@ -726,13 +923,15 @@ const announce = message => document.querySelector('#notice').textContent = mess
 
 let state, page, filter, tab, simulation, experiment, request = 0;
 
-function reset() {
+function reset(name = 'six') {
   request++;
   announce('');
-  state = { sample: true, data: {}, files: {}, errors: {} };
-  for (const kind of sources) state.data[kind] = CSV.parse(kind, sample[kind]);
+  const inputs = name === 'cup' ? Cases.championship() : name === 'nea' ? Cases.grants(NEA.release) : sample;
+  state = { sample: name, data: {}, files: {}, errors: {} };
+  for (const kind of sources) state.data[kind] = CSV.parse(kind, inputs[kind]);
   simulation = experiment = null;
   rebuild();
+  filter = name === 'nea';
   show('reconcile');
 }
 
@@ -773,8 +972,22 @@ function render() {
 }
 
 function title(text, action = '') {
-  const label = simulation ? 'Simulation' : state.sample ? 'Synthetic sample' : 'Your files';
-  return `<div class="title"><div><h1>${text}</h1><span class="tag ${simulation ? 'sim' : ''}">${label}</span></div>${action}</div>`;
+  const cases = { six: 'Synthetic · Six awards', cup: 'Code Olympics · Five prizes', nea: 'NEA · 1,288 grants' };
+  const label = simulation ? '<span class="tag sim">Simulation</span>' :
+    state.sample ? `<select aria-label="Choose a case" class="case-picker">
+      ${Object.entries(cases).map(([key, label]) => `<option value="${key}" ${state.sample === key ? 'selected' : ''}>${label}</option>`).join('')}
+    </select>` : '<span class="tag">Your files</span>';
+  return `<div class="title"><div><h1>${text}</h1>${label}</div>${action}</div>`;
+}
+
+function caseContext() {
+  if (simulation) return '<p class="banner">Simulation only. Approvals and downloads are disabled. Your original batch is unchanged.</p>';
+  if (state.sample === 'cup') return `<div class="context"><span><b>Fictional results.</b> Four $300 golds plus $800 overall.
+    Team-C earns two awards under the competition rules. Deduplicating winners would erase a valid prize.</span>
+    ${button('sources', 'Get source CSVs', 'link')}</div>`;
+  if (state.sample === 'nea') return `<div class="context"><span><b>NEA recommendations · FY 2024, round one.</b> Published amounts, synthetic recipients and injected errors.
+    No actual payment is implied. After repair, compare both published reports in Verify CSV.</span>${button('sources', 'Get source CSVs', 'link')}</div>`;
+  return '';
 }
 
 function pager(count) {
@@ -787,16 +1000,16 @@ function reconcile() {
   const report = simulation || state.report;
   const fixed = !simulation && state.fixed;
   const action = simulation ? button('return', icon('back') + 'Return to original batch') :
-    state.sample ? button('experiments', icon('flask') + 'Find other batches that look correct', 'link') :
+    state.data.awards ? button('experiments', icon('flask') + (state.sample === 'six' ? 'Find other batches that look correct' : 'Find a hidden imbalance'), 'link') :
     button('import', icon('file') + 'Manage files');
   let html = title('Payout reconciliation', action);
-  if (simulation) html += '<p class="banner">Simulation only. Approvals and downloads are disabled. Your original batch is unchanged.</p>';
+  html += caseContext();
   if (!report) {
     const msg = Object.values(state.errors)[0] || state.error;
     return html + (msg ? failure(msg) : '') + `<section class="empty"><h2>Choose the two source files</h2>
       <p>Load awards and a payout directory to trace each award.</p>${button('import', 'Choose files', 'primary')}</section>`;
   }
-  if (state.error || state.errors.approvals) html += failure(state.error || state.errors.approvals);
+  if (!simulation && (state.error || state.errors.approvals)) html += failure(state.error || state.errors.approvals);
   const { awards, rows, total, batchTotal, missing, duplicated, missingAmount, extraAmount } = report;
   const count = missing + duplicated;
   const result = fixed ? fixed.rows : rows;
@@ -805,10 +1018,10 @@ function reconcile() {
   const info = fixed ? (count ? `${count} corrected · All awards match` : 'All awards match') :
     count ? `${missing} missing · ${duplicated} duplicated` : simulation ? 'All awards appear once' : 'Check your inputs';
   const cta = fixed ? button('download', icon('download') + 'Batch CSV', 'primary') :
-    simulation ? button('experiments', 'Try another pattern ' + icon('arrow'), 'primary') :
+    simulation ? button('experiments', (state.sample === 'six' ? 'Try another pattern ' : 'Show calculation ') + icon('arrow'), 'primary') :
     count && !state.errors.approvals ? button('review', `Review ${count} exception${count === 1 ? '' : 's'} ${icon('arrow')}`, 'primary') :
     button('import', 'Check input files', 'primary');
-  html += `<section class="summary" aria-label="Batch comparison">
+  html += `<section class="summary ${total >= 100000000 || batchTotal >= 100000000 ? 'large' : ''}" aria-label="Batch comparison">
     <div class="metric"><small>Awards → transfers</small><strong>${awards.length} ${icon('arrow')} ${result.length} <span>rows</span></strong></div>
     <div class="metric"><small>Total amount · USD</small><strong>${money(total)} ${icon('arrow')} ${money(fixed ? total : batchTotal)}</strong></div>
     <div class="decision ${fixed ? 'pass' : simulation ? 'simulation' : 'hold'}">
@@ -964,7 +1177,7 @@ async function loadFile(kind, file) {
   } catch (e) {
     if (id !== request) return;
     if (batch) state.review = { error: e.message, name: file.name };
-    else state.errors[kind] = kind + '.csv · ' + e.message;
+    else state.errors[kind] = e.message.startsWith(kind + '.csv') ? e.message : kind + '.csv · ' + e.message;
   }
   state.loading = false;
   if (!batch) {
@@ -987,6 +1200,48 @@ function inspect(text, name) {
   announce(result.ok ? 'Batch matches.' : 'Differences found.');
 }
 
+function sourceDownloads() {
+  modal('Source CSVs', `<p>Save these three files alongside your exported batch to reproduce this example with the independent reviewer.</p>
+    <div class="buttons">${sources.map(k => button('source-' + k, icon('download') + k + '.csv')).join('')}</div>
+    <pre>python verify.py awards.csv directory.csv approvals.csv batch.csv</pre>
+    <p class="fine">${state.sample === 'nea' ? 'NEA FY 2024 first-round recommendations, discipline report linked by the January 24 announcement. See NEA.md for the two PDFs and the extraction procedure.' : 'The published Code Olympics prize amounts are applied to fictional teams.'} All directory entries and approvals are synthetic.</p>`);
+}
+
+function findPanel() {
+  if (!state.data.awards) return `<div class="empty"><h2>Choose an awards CSV to search for a hidden imbalance.</h2>${button('import', 'Import CSV')}</div>`;
+  experiment = Cases.find(state.data.awards);
+  const {winners, scanned, distinct, missing, duplicated, cents} = experiment;
+  const explain = `We kept every winner’s awards together. We checked all ${winners} winners individually and paired the first ${scanned} of ${distinct} distinct combinations of award count and total. Larger groups were not searched.`;
+  const side = (label, group, cls) => `<div><small>${label}</small>
+    ${group.map(w => `<div class="proof-line"><b>${esc(w.id)}</b><span>${w.count} award${w.count === 1 ? '' : 's'}</span><span>${money(w.cents)}</span></div>`).join('')}
+    <strong class="${cls}">Total · ${money(cents)}</strong></div>`;
+  return `<section class="proof"><small>Directory experiment · ${state.data.awards.length} awards</small>
+    ${cents === null ? '<h2>No equal groups found in this search</h2><p>Other errors, including destination swaps, can still pass a totals check.</p>' :
+      `<h2>Different winners. Same number of rows and dollars.</h2>
+       <p>Remove the directory entries on the left and repeat the entries on the right. A new synthetic directory will show the effect without changing your files.</p>
+       <div class="sides">${side('Remove', missing, 'negative')}${side('Duplicate', duplicated, 'positive')}</div>
+       ${button('trace-proof', 'Trace this simulation ' + icon('arrow'), 'primary')}`}
+    <p class="fine">${explain}</p></section>`;
+}
+
+function chooseSwap() {
+  const rows = state.fixed.rows;
+  const next = rows.findIndex(row => row.payout_alias !== rows[0].payout_alias);
+  const select = (label, selected) => `<label>${label}<select aria-label="${label}">
+    ${rows.map((r, i) => `<option value="${i}" ${i === selected ? 'selected' : ''}>${esc(r.award_id)} · ${esc(r.winner_id)} → ${esc(r.payout_alias)}</option>`).join('')}
+    </select></label>`;
+  modal('Swap any two destinations', `<p>Only a copy of the approved batch changes. Award IDs, winners and amounts stay fixed.</p>
+    <div class="choices">${select('First award', 0)}${select('Second award', next)}</div>
+    <p id="swap-message" role="alert"></p>
+    <div class="dialog-foot">${button('close', 'Cancel', 'plain')}${button('run-swap', 'Test the swap', 'primary')}</div>`);
+}
+
+function checks(review) {
+  const stages = [['Rows and total', review.totalsMatch], ['Award IDs, winners and amounts', review.awardsMatch], ['Aliases by award ID', review.aliasesMatch]];
+  return `<div class="checks">${stages.map(([label, ok]) =>
+    `<div><span>${label}</span><b class="${ok ? 'good' : 'negative'}">${icon(ok ? 'check' : 'error')}${ok ? 'Pass' : 'Fail'}</b></div>`).join('')}</div>`;
+}
+
 function verification() {
   const fixed = state.fixed;
   const top = title('Verify CSV', button('reconcile', icon('back') + 'Back to reconciliation', 'plain'));
@@ -996,11 +1251,14 @@ function verification() {
       button('review', 'Review approvals', 'primary') : button('import', 'Import CSV', 'primary')}</section>`;
   if (!state.review && !state.loading) inspect(fixed.csv, 'Generated preview · batch.csv');
   const result = state.review;
+  const canSwap = fixed.rows.some(row => row.payout_alias !== fixed.rows[0].payout_alias);
   let html = top + `<section class="verify-tools">
     <label id="drop">${icon('upload')}<strong>Choose or drop a batch CSV</strong>
       <small>Checked against your source files · 4 MiB max</small><input type="file" class="sr" data-kind="batch" accept=".csv,text/csv"></label>
     <div><h2>Check a copy</h2><p>Choose your saved CSV to check the actual file. The preview and test copy stay in memory.</p>
-    <div class="buttons">${state.sample ? button('swap', icon('swap') + 'Swap two destinations') : ''}
+    <div class="buttons">${state.sample === 'six' ? button('swap', icon('swap') + 'Swap two destinations') : ''}
+    ${canSwap ? button('choose-swap', 'Pick a pair') : ''}
+    ${state.sample === 'nea' ? button('reports', 'Compare NEA reports', 'primary') : ''}
     ${button('restore', icon('reset') + 'Restore &amp; recheck', 'plain')}</div></div></section>`;
   if (state.loading) return html + '<p role="status">Reading file…</p>';
   if (result.error) return html + failure(result.name + ' · ' + result.error);
@@ -1011,6 +1269,8 @@ function verification() {
       <strong>${esc(result.name)}</strong></div>
       <strong>${result.rows.length} rows · ${money(result.total)} · ${ids.size} unique award IDs</strong>
     </div>
+    ${checks(result)}
+    ${result.reportCopy ? '<p class="report-note">NEA, Arts Education · PDF page 40. Comparing amounts by position with the same synthetic IDs and aliases. A document difference does not establish a payment error.</p>' : ''}
     <div class="result-body"><h2>${result.ok ? 'Every award and destination matches' : `${result.issues.length} difference${result.issues.length === 1 ? '' : 's'} found`}</h2>
     ${records.slice(page * pageSize, (page + 1) * pageSize).map(r =>
       `<div class="line"><b>${esc(r.award_id)}</b><span>${r.line ? 'Line ' + r.line : 'Absent'}</span><span>${result.ok ?
@@ -1022,7 +1282,7 @@ function verification() {
 
 function experiments() {
   const top = title('Experiments', button('reconcile', icon('back') + 'Back to reconciliation', 'plain'));
-  if (!state.sample) return top + `<div class="empty"><h2>These experiments use the six synthetic awards.</h2><p>Resetting clears all imported files.</p>${button('reset', 'Reset to sample')}</div>`;
+  if (state.sample !== 'six') return top + findPanel();
   if (!experiment) {
     const fixed = Core.repair(state.report, state.data.approvals);
     experiment = { fixed, counts: Core.counts(state.report.awards), perms: Core.permutations(fixed) };
@@ -1068,6 +1328,7 @@ function saveExample(name) {
 
 document.addEventListener('change', event => {
   const input = event.target;
+  if (input.matches('.case-picker')) return reset(input.value);
   if (input.dataset.kind) loadFile(input.dataset.kind, input.files[0]);
 });
 workspace.addEventListener('dragover', event => {
@@ -1088,6 +1349,10 @@ document.querySelector('#brand').addEventListener('click', event => {
 document.addEventListener('click', event => {
   const action = event.target.closest('button')?.dataset.action;
   if (!action) return;
+  if (action.startsWith('source-')) {
+    const kind = action.slice(7);
+    return save(kind + '.csv', CSV.write(kind, state.data[kind]));
+  }
   if (action.startsWith('example-')) return saveExample(action.slice(8));
   if (action.startsWith('pattern-')) {
     const pattern = experiment.counts.patterns[Number(action.slice(8))];
@@ -1100,9 +1365,20 @@ document.addEventListener('click', event => {
       dialog.close();
       reset();
       break;
+    case 'trace-proof': {
+      const { awards } = state.data;
+      const input = Cases.inject(awards, experiment);
+      simulation = Core.join(awards, CSV.parse('directory', input.directory));
+      filter = true;
+      show('reconcile');
+      break;
+    }
+    case 'sources':
+      sourceDownloads();
+      break;
     case 'return':
       simulation = null;
-      filter = false;
+      filter = state.sample === 'nea';
       page = 0;
       show('reconcile');
       break;
@@ -1137,7 +1413,7 @@ document.addEventListener('click', event => {
     case 'apply':
       apply();
       dialog.close();
-      filter = false;
+      filter = state.sample === 'nea';
       page = 0;
       show('reconcile');
       announce('Approvals applied. All awards verified.');
@@ -1154,6 +1430,28 @@ document.addEventListener('click', event => {
       break;
     case 'audit':
       save('audit.json', JSON.stringify(Core.audit(state.report, state.fixed), null, 2));
+      break;
+    case 'choose-swap':
+      chooseSwap();
+      break;
+    case 'run-swap': {
+      const [first, second] = Array.from(dialog.querySelectorAll('select'), select => state.fixed.rows[select.value].award_id);
+      let text;
+      try { text = Core.swap(state.fixed, first, second); }
+      catch (error) { dialog.querySelector('#swap-message').textContent = error.message; break; }
+      request++;
+      state.loading = false;
+      dialog.close();
+      inspect(text, 'Swapped copy · ' + first + ' ↔ ' + second);
+      show('verify');
+      break;
+    }
+    case 'reports':
+      request++;
+      state.loading = false;
+      inspect(Cases.revision(state.fixed, NEA.updated), 'NEA · updated.pdf vs 01.24.24.pdf');
+      state.review.reportCopy = true;
+      show('verify');
       break;
     case 'swap':
     case 'restore':

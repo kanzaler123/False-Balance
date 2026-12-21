@@ -13,6 +13,54 @@
   background: #f7f9f9;
   font-variant-numeric: tabular-nums;
 }
+select { color: var(--ink); font: inherit; border: 1px solid #c9d8d4; border-radius: 7px; padding: 8px; background: white; cursor: pointer }
+.case-picker { color: #195f52; font-size: 12px; line-height: 1.45; font-weight: 600; padding: 6px; max-width: 205px; background: #edf5f1 }
+.context, .report-note { background: #edf4f1; padding: 12px 16px; color: #385953; font-size: 13px }
+.context { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; border-radius: 9px; justify-content: space-between }
+.context button { flex: none }
+.summary.large .metric strong { font-size: clamp(14px, 1.5vw, 20px); gap: 5px; overflow-wrap: anywhere }
+.summary.large .metric { padding-inline: 14px }
+.buttons { flex-wrap: wrap }
+.choices { display: grid; gap: 15px }
+.choices select { display: block; width: 100%; margin-top: 4px }
+.choices label { min-width: 0 }
+#swap-message { color: var(--red) }
+dialog pre { overflow-wrap: anywhere; white-space: pre-wrap; padding: 12px; background: var(--soft); border-radius: 7px; font-size: 12px }
+.checks { display: grid; grid-template-columns: 1fr 1.5fr 1fr; font-weight: 550; border-block: 1px solid var(--line); background: #fafcfc }
+.checks>div, .checks b { display: flex; align-items: center; gap: 6px; font-size: 13px }
+.checks>div { justify-content: space-between; padding: 14px 22px }
+.checks>div+div { border-left: 1px solid var(--line) }
+.good { color: var(--teal) }
+.proof { background: white; border-radius: 12px; border: 1px solid var(--line); padding: 25px }
+.proof h2 { margin-top: 10px; font-size: 21px }
+.proof p { color: var(--muted); margin: 12px 0; max-width: 85ch }
+.proof .fine { margin: 20px 0 0 }
+.proof small { color: var(--muted); font-size: 11px; font-weight: 650; text-transform: uppercase; letter-spacing: 1px }
+.sides { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin: 20px 0 }
+.sides>div { padding: 16px; background: var(--soft); border-radius: 10px; display: flex; flex-direction: column; gap: 10px; min-width: 0 }
+.proof-line { display: grid; grid-template-columns: 2fr 1fr auto; gap: 8px; font-size: 13px; overflow-wrap: anywhere }
+.proof-line b { white-space: pre-wrap }
+.sides strong { margin-top: auto; border-top: 1px solid var(--line); padding-top: 10px }
+@media (min-width: 961px) {
+  .labs h2+p { min-height: 42px }
+}
+@media (max-width: 960px) {
+  .checks>div { padding: 12px; flex-wrap: wrap }
+  .title>div { flex-wrap: wrap }
+}
+@media (max-width: 740px) {
+  .context { flex-wrap: wrap; gap: 3px; padding: 10px; font-size: 12px }
+  .case-picker { max-width: 100%; font-size: 11px }
+  .total, .total div { flex-wrap: wrap }
+  .summary.large .metric { padding-inline: 9px }
+  .checks, .sides { grid-template-columns: 1fr }
+  .checks>div+div { border-left: none; border-top: 1px solid var(--line) }
+  .checks>div { padding: 8px 14px }
+  .checks>div, .checks b { font-size: 12px }
+  .proof { padding: 15px }
+  .proof h2 { font-size: 18px }
+  .proof-line { grid-template-columns: 1fr 1fr 1fr; font-size: 12px }
+}
 * { box-sizing: border-box }
 body, h1, h2, p { margin: 0 }
 button, input { font: inherit; color: inherit }

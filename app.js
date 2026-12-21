@@ -1,6 +1,7 @@
 'use strict';
 
 const workspace = document.querySelector('#workspace');
+if (location.protocol !== 'file:') document.querySelector('.offline').lastChild.textContent = 'On device';
 const dialog = document.querySelector('#modal');
 const pageSize = 25;
 const sources = ['awards', 'directory', 'approvals'];
@@ -32,13 +33,15 @@ const announce = message => document.querySelector('#notice').textContent = mess
 
 let state, page, filter, tab, simulation, experiment, request = 0;
 
-function reset() {
+function reset(name = 'six') {
   request++;
   announce('');
-  state = { sample: true, data: {}, files: {}, errors: {} };
-  for (const kind of sources) state.data[kind] = CSV.parse(kind, sample[kind]);
+  const inputs = name === 'cup' ? Cases.championship() : name === 'nea' ? Cases.grants(NEA.release) : sample;
+  state = { sample: name, data: {}, files: {}, errors: {} };
+  for (const kind of sources) state.data[kind] = CSV.parse(kind, inputs[kind]);
   simulation = experiment = null;
   rebuild();
+  filter = name === 'nea';
   show('reconcile');
 }
 
@@ -79,8 +82,22 @@ function render() {
 }
 
 function title(text, action = '') {
-  const label = simulation ? 'Simulation' : state.sample ? 'Synthetic sample' : 'Your files';
-  return `<div class="title"><div><h1>${text}</h1><span class="tag ${simulation ? 'sim' : ''}">${label}</span></div>${action}</div>`;
+  const cases = { six: 'Synthetic · Six awards', cup: 'Code Olympics · Five prizes', nea: 'NEA · 1,288 grants' };
+  const label = simulation ? '<span class="tag sim">Simulation</span>' :
+    state.sample ? `<select aria-label="Choose a case" class="case-picker">
+      ${Object.entries(cases).map(([key, label]) => `<option value="${key}" ${state.sample === key ? 'selected' : ''}>${label}</option>`).join('')}
+    </select>` : '<span class="tag">Your files</span>';
+  return `<div class="title"><div><h1>${text}</h1>${label}</div>${action}</div>`;
+}
+
+function caseContext() {
+  if (simulation) return '<p class="banner">Simulation only. Approvals and downloads are disabled. Your original batch is unchanged.</p>';
+  if (state.sample === 'cup') return `<div class="context"><span><b>Fictional results.</b> Four $300 golds plus $800 overall.
+    Team-C earns two awards under the competition rules. Deduplicating winners would erase a valid prize.</span>
+    ${button('sources', 'Get source CSVs', 'link')}</div>`;
+  if (state.sample === 'nea') return `<div class="context"><span><b>NEA recommendations · FY 2024, round one.</b> Published amounts, synthetic recipients and injected errors.
+    No actual payment is implied. After repair, compare both published reports in Verify CSV.</span>${button('sources', 'Get source CSVs', 'link')}</div>`;
+  return '';
 }
 
 function pager(count) {
@@ -93,16 +110,16 @@ function reconcile() {
   const report = simulation || state.report;
   const fixed = !simulation && state.fixed;
   const action = simulation ? button('return', icon('back') + 'Return to original batch') :
-    state.sample ? button('experiments', icon('flask') + 'Find other batches that look correct', 'link') :
+    state.data.awards ? button('experiments', icon('flask') + (state.sample === 'six' ? 'Find other batches that look correct' : 'Find a hidden imbalance'), 'link') :
     button('import', icon('file') + 'Manage files');
   let html = title('Payout reconciliation', action);
-  if (simulation) html += '<p class="banner">Simulation only. Approvals and downloads are disabled. Your original batch is unchanged.</p>';
+  html += caseContext();
   if (!report) {
     const msg = Object.values(state.errors)[0] || state.error;
     return html + (msg ? failure(msg) : '') + `<section class="empty"><h2>Choose the two source files</h2>
       <p>Load awards and a payout directory to trace each award.</p>${button('import', 'Choose files', 'primary')}</section>`;
   }
-  if (state.error || state.errors.approvals) html += failure(state.error || state.errors.approvals);
+  if (!simulation && (state.error || state.errors.approvals)) html += failure(state.error || state.errors.approvals);
   const { awards, rows, total, batchTotal, missing, duplicated, missingAmount, extraAmount } = report;
   const count = missing + duplicated;
   const result = fixed ? fixed.rows : rows;
@@ -111,10 +128,10 @@ function reconcile() {
   const info = fixed ? (count ? `${count} corrected · All awards match` : 'All awards match') :
     count ? `${missing} missing · ${duplicated} duplicated` : simulation ? 'All awards appear once' : 'Check your inputs';
   const cta = fixed ? button('download', icon('download') + 'Batch CSV', 'primary') :
-    simulation ? button('experiments', 'Try another pattern ' + icon('arrow'), 'primary') :
+    simulation ? button('experiments', (state.sample === 'six' ? 'Try another pattern ' : 'Show calculation ') + icon('arrow'), 'primary') :
     count && !state.errors.approvals ? button('review', `Review ${count} exception${count === 1 ? '' : 's'} ${icon('arrow')}`, 'primary') :
     button('import', 'Check input files', 'primary');
-  html += `<section class="summary" aria-label="Batch comparison">
+  html += `<section class="summary ${total >= 100000000 || batchTotal >= 100000000 ? 'large' : ''}" aria-label="Batch comparison">
     <div class="metric"><small>Awards → transfers</small><strong>${awards.length} ${icon('arrow')} ${result.length} <span>rows</span></strong></div>
     <div class="metric"><small>Total amount · USD</small><strong>${money(total)} ${icon('arrow')} ${money(fixed ? total : batchTotal)}</strong></div>
     <div class="decision ${fixed ? 'pass' : simulation ? 'simulation' : 'hold'}">
@@ -270,7 +287,7 @@ async function loadFile(kind, file) {
   } catch (e) {
     if (id !== request) return;
     if (batch) state.review = { error: e.message, name: file.name };
-    else state.errors[kind] = kind + '.csv · ' + e.message;
+    else state.errors[kind] = e.message.startsWith(kind + '.csv') ? e.message : kind + '.csv · ' + e.message;
   }
   state.loading = false;
   if (!batch) {
@@ -293,6 +310,48 @@ function inspect(text, name) {
   announce(result.ok ? 'Batch matches.' : 'Differences found.');
 }
 
+function sourceDownloads() {
+  modal('Source CSVs', `<p>Save these three files alongside your exported batch to reproduce this example with the independent reviewer.</p>
+    <div class="buttons">${sources.map(k => button('source-' + k, icon('download') + k + '.csv')).join('')}</div>
+    <pre>python verify.py awards.csv directory.csv approvals.csv batch.csv</pre>
+    <p class="fine">${state.sample === 'nea' ? 'NEA FY 2024 first-round recommendations, discipline report linked by the January 24 announcement. See NEA.md for the two PDFs and the extraction procedure.' : 'The published Code Olympics prize amounts are applied to fictional teams.'} All directory entries and approvals are synthetic.</p>`);
+}
+
+function findPanel() {
+  if (!state.data.awards) return `<div class="empty"><h2>Choose an awards CSV to search for a hidden imbalance.</h2>${button('import', 'Import CSV')}</div>`;
+  experiment = Cases.find(state.data.awards);
+  const {winners, scanned, distinct, missing, duplicated, cents} = experiment;
+  const explain = `We kept every winner’s awards together. We checked all ${winners} winners individually and paired the first ${scanned} of ${distinct} distinct combinations of award count and total. Larger groups were not searched.`;
+  const side = (label, group, cls) => `<div><small>${label}</small>
+    ${group.map(w => `<div class="proof-line"><b>${esc(w.id)}</b><span>${w.count} award${w.count === 1 ? '' : 's'}</span><span>${money(w.cents)}</span></div>`).join('')}
+    <strong class="${cls}">Total · ${money(cents)}</strong></div>`;
+  return `<section class="proof"><small>Directory experiment · ${state.data.awards.length} awards</small>
+    ${cents === null ? '<h2>No equal groups found in this search</h2><p>Other errors, including destination swaps, can still pass a totals check.</p>' :
+      `<h2>Different winners. Same number of rows and dollars.</h2>
+       <p>Remove the directory entries on the left and repeat the entries on the right. A new synthetic directory will show the effect without changing your files.</p>
+       <div class="sides">${side('Remove', missing, 'negative')}${side('Duplicate', duplicated, 'positive')}</div>
+       ${button('trace-proof', 'Trace this simulation ' + icon('arrow'), 'primary')}`}
+    <p class="fine">${explain}</p></section>`;
+}
+
+function chooseSwap() {
+  const rows = state.fixed.rows;
+  const next = rows.findIndex(row => row.payout_alias !== rows[0].payout_alias);
+  const select = (label, selected) => `<label>${label}<select aria-label="${label}">
+    ${rows.map((r, i) => `<option value="${i}" ${i === selected ? 'selected' : ''}>${esc(r.award_id)} · ${esc(r.winner_id)} → ${esc(r.payout_alias)}</option>`).join('')}
+    </select></label>`;
+  modal('Swap any two destinations', `<p>Only a copy of the approved batch changes. Award IDs, winners and amounts stay fixed.</p>
+    <div class="choices">${select('First award', 0)}${select('Second award', next)}</div>
+    <p id="swap-message" role="alert"></p>
+    <div class="dialog-foot">${button('close', 'Cancel', 'plain')}${button('run-swap', 'Test the swap', 'primary')}</div>`);
+}
+
+function checks(review) {
+  const stages = [['Rows and total', review.totalsMatch], ['Award IDs, winners and amounts', review.awardsMatch], ['Aliases by award ID', review.aliasesMatch]];
+  return `<div class="checks">${stages.map(([label, ok]) =>
+    `<div><span>${label}</span><b class="${ok ? 'good' : 'negative'}">${icon(ok ? 'check' : 'error')}${ok ? 'Pass' : 'Fail'}</b></div>`).join('')}</div>`;
+}
+
 function verification() {
   const fixed = state.fixed;
   const top = title('Verify CSV', button('reconcile', icon('back') + 'Back to reconciliation', 'plain'));
@@ -302,11 +361,14 @@ function verification() {
       button('review', 'Review approvals', 'primary') : button('import', 'Import CSV', 'primary')}</section>`;
   if (!state.review && !state.loading) inspect(fixed.csv, 'Generated preview · batch.csv');
   const result = state.review;
+  const canSwap = fixed.rows.some(row => row.payout_alias !== fixed.rows[0].payout_alias);
   let html = top + `<section class="verify-tools">
     <label id="drop">${icon('upload')}<strong>Choose or drop a batch CSV</strong>
       <small>Checked against your source files · 4 MiB max</small><input type="file" class="sr" data-kind="batch" accept=".csv,text/csv"></label>
     <div><h2>Check a copy</h2><p>Choose your saved CSV to check the actual file. The preview and test copy stay in memory.</p>
-    <div class="buttons">${state.sample ? button('swap', icon('swap') + 'Swap two destinations') : ''}
+    <div class="buttons">${state.sample === 'six' ? button('swap', icon('swap') + 'Swap two destinations') : ''}
+    ${canSwap ? button('choose-swap', 'Pick a pair') : ''}
+    ${state.sample === 'nea' ? button('reports', 'Compare NEA reports', 'primary') : ''}
     ${button('restore', icon('reset') + 'Restore &amp; recheck', 'plain')}</div></div></section>`;
   if (state.loading) return html + '<p role="status">Reading file…</p>';
   if (result.error) return html + failure(result.name + ' · ' + result.error);
@@ -317,6 +379,8 @@ function verification() {
       <strong>${esc(result.name)}</strong></div>
       <strong>${result.rows.length} rows · ${money(result.total)} · ${ids.size} unique award IDs</strong>
     </div>
+    ${checks(result)}
+    ${result.reportCopy ? '<p class="report-note">NEA, Arts Education · PDF page 40. Comparing amounts by position with the same synthetic IDs and aliases. A document difference does not establish a payment error.</p>' : ''}
     <div class="result-body"><h2>${result.ok ? 'Every award and destination matches' : `${result.issues.length} difference${result.issues.length === 1 ? '' : 's'} found`}</h2>
     ${records.slice(page * pageSize, (page + 1) * pageSize).map(r =>
       `<div class="line"><b>${esc(r.award_id)}</b><span>${r.line ? 'Line ' + r.line : 'Absent'}</span><span>${result.ok ?
@@ -328,7 +392,7 @@ function verification() {
 
 function experiments() {
   const top = title('Experiments', button('reconcile', icon('back') + 'Back to reconciliation', 'plain'));
-  if (!state.sample) return top + `<div class="empty"><h2>These experiments use the six synthetic awards.</h2><p>Resetting clears all imported files.</p>${button('reset', 'Reset to sample')}</div>`;
+  if (state.sample !== 'six') return top + findPanel();
   if (!experiment) {
     const fixed = Core.repair(state.report, state.data.approvals);
     experiment = { fixed, counts: Core.counts(state.report.awards), perms: Core.permutations(fixed) };
@@ -374,6 +438,7 @@ function saveExample(name) {
 
 document.addEventListener('change', event => {
   const input = event.target;
+  if (input.matches('.case-picker')) return reset(input.value);
   if (input.dataset.kind) loadFile(input.dataset.kind, input.files[0]);
 });
 workspace.addEventListener('dragover', event => {
@@ -394,6 +459,10 @@ document.querySelector('#brand').addEventListener('click', event => {
 document.addEventListener('click', event => {
   const action = event.target.closest('button')?.dataset.action;
   if (!action) return;
+  if (action.startsWith('source-')) {
+    const kind = action.slice(7);
+    return save(kind + '.csv', CSV.write(kind, state.data[kind]));
+  }
   if (action.startsWith('example-')) return saveExample(action.slice(8));
   if (action.startsWith('pattern-')) {
     const pattern = experiment.counts.patterns[Number(action.slice(8))];
@@ -406,9 +475,20 @@ document.addEventListener('click', event => {
       dialog.close();
       reset();
       break;
+    case 'trace-proof': {
+      const { awards } = state.data;
+      const input = Cases.inject(awards, experiment);
+      simulation = Core.join(awards, CSV.parse('directory', input.directory));
+      filter = true;
+      show('reconcile');
+      break;
+    }
+    case 'sources':
+      sourceDownloads();
+      break;
     case 'return':
       simulation = null;
-      filter = false;
+      filter = state.sample === 'nea';
       page = 0;
       show('reconcile');
       break;
@@ -443,7 +523,7 @@ document.addEventListener('click', event => {
     case 'apply':
       apply();
       dialog.close();
-      filter = false;
+      filter = state.sample === 'nea';
       page = 0;
       show('reconcile');
       announce('Approvals applied. All awards verified.');
@@ -460,6 +540,28 @@ document.addEventListener('click', event => {
       break;
     case 'audit':
       save('audit.json', JSON.stringify(Core.audit(state.report, state.fixed), null, 2));
+      break;
+    case 'choose-swap':
+      chooseSwap();
+      break;
+    case 'run-swap': {
+      const [first, second] = Array.from(dialog.querySelectorAll('select'), select => state.fixed.rows[select.value].award_id);
+      let text;
+      try { text = Core.swap(state.fixed, first, second); }
+      catch (error) { dialog.querySelector('#swap-message').textContent = error.message; break; }
+      request++;
+      state.loading = false;
+      dialog.close();
+      inspect(text, 'Swapped copy · ' + first + ' ↔ ' + second);
+      show('verify');
+      break;
+    }
+    case 'reports':
+      request++;
+      state.loading = false;
+      inspect(Cases.revision(state.fixed, NEA.updated), 'NEA · updated.pdf vs 01.24.24.pdf');
+      state.review.reportCopy = true;
+      show('verify');
       break;
     case 'swap':
     case 'restore':
