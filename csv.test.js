@@ -42,7 +42,7 @@ test('invalid headers, blank records and malformed quoting report a source line'
 test('identifiers and aliases reject unsafe cells and count Unicode code points', () => {
   for (const item of ['', '""', ' foo', 'foo ', 'a\tb', 'a\u0000b', 'a\u0085b', '=1', '"@x"',
     '-cmd', '+x', '\u200b', '\u2060', '\u200d', '\u2800', '\ufe0f', '\u200b=1', 'oak\u202enow',
-    '🌿'.repeat(129)]) {
+    'A'.repeat(129), '🌿'.repeat(129)]) {
     assert.throws(() => CSV.parse('directory', directory + 'W,' + item), /line 2/i, item);
   }
   assert.equal(CSV.parse('directory', directory + 'W,' + '🌿'.repeat(128)).length, 1);

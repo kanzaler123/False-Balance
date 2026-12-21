@@ -52,7 +52,7 @@
     };
   }
 
-  function repair(report, approvals) {
+  function checkApprovals(report, approvals) {
     const exceptions = new Map();
     for (const {award, matches} of report.items) {
       if (matches.length !== 1) exceptions.set(award.winner_id, matches);
@@ -74,6 +74,11 @@
     for (const id of exceptions.keys()) {
       if (!approved.has(id)) throw new Error('Missing approval for ' + id + '.');
     }
+    return approved;
+  }
+
+  function repair(report, approvals) {
+    const approved = checkApprovals(report, approvals);
     const rows = report.items.map(({award, matches}, index) => {
       const alias = matches.length === 1 ? matches[0].payout_alias : approved.get(award.winner_id).approved_alias;
       return transfer(award, alias, index + 2);
@@ -127,7 +132,7 @@
     }
     const sum = total(rows);
     const totalsMatch = rows.length === fixed.rows.length && sum === total(fixed.rows);
-    return {ok: issues.length === 0, rows, total: sum, totalsMatch, awardsMatch, aliasesMatch, issues};
+    return {ok: issues.length === 0, rows, total: sum, uniqueIds: firstLine.size, totalsMatch, awardsMatch, aliasesMatch, issues};
   }
 
   function audit(report, fixed) {
@@ -214,7 +219,7 @@
       const review = verify(fixed, CSV.write('batch', rows));
       tested++;
       if (review.rows.length === fixed.rows.length && review.total === target &&
-          new Set(review.rows.map(row => row.award_id)).size === fixed.rows.length) passed++;
+          review.uniqueIds === fixed.rows.length) passed++;
       if (!review.ok) incorrect++;
       histogram[review.issues.length]++;
     }
@@ -222,7 +227,7 @@
     return {tested, passed, incorrect, histogram};
   }
 
-  const Core = {join, repair, verify, audit, swap, counts, simulate, permutations};
+  const Core = {join, checkApprovals, repair, verify, audit, swap, counts, simulate, permutations};
   if (typeof module === 'object') module.exports = Core;
   else globalThis.Core = Core;
 })();

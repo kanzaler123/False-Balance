@@ -25,13 +25,14 @@ const paths = {
 const icon = name => `<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`;
 document.querySelectorAll('[data-icon]').forEach(el => el.innerHTML = icon(el.dataset.icon));
 const esc = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
-const money = cents => '$' + Math.floor(Math.abs(cents) / 100).toLocaleString('en-US') + '.' + String(Math.abs(cents) % 100).padStart(2, '0');
+const wholeDollars = new Intl.NumberFormat('en-US');
+const money = cents => '$' + wholeDollars.format(Math.floor(Math.abs(cents) / 100)) + '.' + String(Math.abs(cents) % 100).padStart(2, '0');
 const delta = n => (n < 0 ? '−' : n ? '+' : '') + money(n);
 const button = (action, label, cls = 'outline') => `<button class="${cls}" data-action="${action}">${label}</button>`;
 const failure = msg => `<p class="alert" role="alert">${icon('error')}<span>${esc(msg)}</span></p>`;
 const announce = message => document.querySelector('#notice').textContent = message;
 
-let state, page, filter, tab, simulation, experiment, request = 0;
+let state, filter, tab, simulation, experiment, request = 0;
 
 function reset(name = 'six') {
   request++;
@@ -47,8 +48,7 @@ function reset(name = 'six') {
 
 function rebuild() {
   const { awards, directory } = state.data;
-  state.report = state.fixed = state.review = state.error = null;
-  page = 0;
+  state.report = state.fixed = state.review = state.uploaded = state.error = null;
   filter = false;
   if (!awards || !directory) return;
   try {
@@ -64,21 +64,36 @@ function apply() {
   state.review = null;
 }
 
-function show(next) {
-  if (next !== tab) page = 0;
+function show(next, traceIndex) {
   tab = next;
-  render();
+  render(traceIndex);
   workspace.focus({ preventScroll: true });
   window.scrollTo(0, 0);
+  if (traceIndex !== undefined) {
+    const detail = workspace.querySelector(`.record[data-index="${traceIndex}"]`);
+    detail.dataset.located = 'true';
+    detail.open = true;
+    detail.querySelector('summary').focus({ preventScroll: true });
+    detail.scrollIntoView({ block: 'center' });
+  } else if (next === 'verify' && state.review?.cursor) {
+    const target = workspace.querySelector(`[data-issue="${state.review.cursor.issue}"]`);
+    if (target) {
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: 'center' });
+    }
+    delete state.review.cursor;
+  }
 }
 
-function render() {
+function render(traceIndex) {
   for (const el of document.querySelectorAll('nav button')) {
     el.setAttribute('aria-current', el.dataset.action === tab ? 'page' : 'false');
   }
   document.querySelector('[data-action="import"]').disabled = Boolean(simulation);
   document.querySelector('nav [data-action="verify"]').disabled = Boolean(simulation);
   workspace.innerHTML = tab === 'experiments' ? experiments() : tab === 'verify' ? verification() : reconcile();
+  if (workspace.querySelector('.trace')) mountTrace(traceIndex);
+  if (workspace.querySelector('.result-body')) mountResult();
 }
 
 function title(text, action = '') {
@@ -100,10 +115,97 @@ function caseContext() {
   return '';
 }
 
-function pager(count) {
-  return count <= pageSize ? '' : `<div class="pager"><button class="outline" data-action="prev" ${page === 0 ? 'disabled' : ''}>Previous</button>
-    <span>${page + 1} / ${Math.ceil(count / pageSize)}</span>
-    <button class="outline" data-action="next" ${(page + 1) * pageSize >= count ? 'disabled' : ''}>Next</button></div>`;
+function mountList(root, records, draw, matches, placeholder, { include, query = '', startPage = 1 } = {}) {
+  const body = root.querySelector('.rows');
+  const tools = root.querySelector('.list-tools');
+  const long = records.length > pageSize;
+  if (long) tools.innerHTML = `<input type="search" placeholder="${placeholder}" aria-label="${placeholder}">
+    <span role="status"></span><div class="pager">
+      ${button('prev', icon('back') + '<span class="sr">Previous page</span>')}
+      <input type="number" min="1" aria-label="Page number"> <span></span>
+      ${button('next', icon('arrow') + '<span class="sr">Next page</span>')}</div>`;
+  const search = tools.querySelector('[type="search"]');
+  const page = tools.querySelector('[type="number"]');
+  const prev = tools.querySelector('[data-action="prev"]');
+  const next = tools.querySelector('[data-action="next"]');
+  let indices;
+
+  function display(number) {
+    const start = (number - 1) * pageSize;
+    const visible = indices.slice(start, start + pageSize);
+    body.innerHTML = visible.map(i => draw(records[i], i)).join('') ||
+      '<p class="no-results">No matches in this view. Clear the search or change the filter.</p>';
+    if (!long) return;
+    if (body.parentElement.classList.contains('approval-list')) body.parentElement.scrollTop = 0;
+    tools.querySelector('[role="status"]').textContent = visible.length ?
+      `${start + 1}–${start + visible.length} of ${indices.length}` : '0 results';
+    page.parentElement.hidden = indices.length <= pageSize;
+    page.value = number;
+    page.max = Math.ceil(indices.length / pageSize);
+    page.nextElementSibling.textContent = '/ ' + page.max;
+    const active = document.activeElement;
+    prev.disabled = number === 1;
+    next.disabled = number >= Number(page.max);
+    if (active === prev && prev.disabled) next.focus();
+    if (active === next && next.disabled) prev.focus();
+  }
+
+  function refresh(number = 1) {
+    const term = search?.value.trim().toLowerCase();
+    indices = [];
+    records.forEach((row, i) => {
+      if ((!include || include(row)) && (!term || matches(row, term, i))) indices.push(i);
+    });
+    display(number);
+  }
+
+  if (long) {
+    search.value = query;
+    search.oninput = () => {
+      const pinned = tools.getBoundingClientRect().top <= 0;
+      refresh();
+      if (pinned) root.scrollIntoView();
+    };
+    const jump = n => {
+      display(Math.max(1, Math.min(Number(page.max), Math.trunc(n) || 1)));
+      if (tools.getBoundingClientRect().top <= 0) root.scrollIntoView();
+    };
+    prev.onclick = () => jump(page.valueAsNumber - 1);
+    next.onclick = () => jump(page.valueAsNumber + 1);
+    page.onchange = () => jump(page.valueAsNumber);
+    page.onkeydown = e => { if (e.key === 'Enter') jump(page.valueAsNumber); };
+  }
+  refresh(startPage);
+  return refresh;
+}
+
+function matchRow(row, query) {
+  return [row.award_id, row.winner_id, row.payout_alias].some(value => value?.toLowerCase().includes(query));
+}
+
+function mountTrace(traceIndex = 0) {
+  const report = simulation || state.report;
+  const fixed = !simulation && state.fixed;
+  const root = workspace.querySelector('.trace');
+  const refresh = mountList(root, report.items, (item, i) => traceRow(item, i, fixed),
+    (item, query, i) => matchRow(fixed ? fixed.rows[i] : item.award, query) ||
+      item.matches.some(m => m.payout_alias.toLowerCase().includes(query)),
+    'Find award, winner or alias', {
+      include: item => !filter || item.status !== 'ok',
+      startPage: Math.floor(traceIndex / pageSize) + 1
+    });
+  const buttons = root.querySelectorAll('.seg button');
+  for (const el of buttons) {
+    el.setAttribute('aria-pressed', el.classList.contains('selected'));
+    el.onclick = () => {
+      filter = el.dataset.action === 'exceptions';
+      for (const b of buttons) {
+        b.classList.toggle('selected', b === el);
+        b.setAttribute('aria-pressed', b === el);
+      }
+      refresh();
+    };
+  }
 }
 
 function reconcile() {
@@ -136,29 +238,30 @@ function reconcile() {
     <div class="metric"><small>Total amount · USD</small><strong>${money(total)} ${icon('arrow')} ${money(fixed ? total : batchTotal)}</strong></div>
     <div class="decision ${fixed ? 'pass' : simulation ? 'simulation' : 'hold'}">
       <div><b>${icon(fixed ? 'check' : simulation ? 'flask' : 'hold')}${status.toUpperCase()}</b><strong>${info}</strong></div>${cta}
-    </div></section>`;
+    </div>
+    ${count ? `<div class="total">
+      <span>${fixed ? 'Was missing' : 'Missing'} <b class="negative">${delta(-missingAmount)}</b></span>
+      <span>${fixed ? 'Was extra' : 'Extra'} <b class="positive">${delta(extraAmount)}</b></span>
+      <span>${fixed ? 'Prior net' : 'Net change'} <b>${delta(batchTotal - total)}</b></span>
+      <strong>${fixed ? 'Each corrected award now has one transfer.' : balanced ? 'Missing and extra transfers cancel out.' : 'The batch differs from the awards.'}</strong>
+    </div>` : ''}</section>`;
   if (fixed) {
     html += `<div class="actions"><span>${icon('check')} Generated CSV checked against the expected awards.</span><div>
     ${count ? button('undo', icon('reset') + 'Undo', 'plain') : ''}
     ${button('audit', icon('download') + 'Audit JSON')}
     ${button('verify', 'Verify CSV ' + icon('arrow'))}</div></div>`;
   }
-  const items = report.items.map((item, index) => ({ item, index })).filter(({item}) => !filter || item.status !== 'ok');
-  const visible = items.slice(page * pageSize, (page + 1) * pageSize);
   html += `<section class="trace">
-    <div class="tracebar"><h2>Award trace</h2>
+    <div class="tracebar"><h2>Award trace</h2><span>Select a row to see source lines</span>
       <div class="seg">${button('all', `All ${awards.length}`, !filter ? 'selected' : '')}
         ${count ? button('exceptions', `${fixed ? 'Corrected' : 'Exceptions'} ${count}`, filter ? 'selected' : '') : ''}</div>
     </div>
+    <div class="list-tools"></div>
     <div class="sheet">
       <div class="columns" aria-hidden="true"><span>Award</span><span>Winner</span><span>Amount</span><span>${fixed ? 'Resolution' : 'Directory match'}</span>
       <span>Transfer · alias</span><span>Amount</span><span>Change</span></div>
-      ${visible.map(({ item, index }) => traceRow(item, index, fixed)).join('')}
-      <div class="total"><div>${fixed ? 'Before repair' : 'Difference'}<span>${fixed ? 'Was missing' : 'Missing'} <b class="negative">${delta(-missingAmount)}</b></span>
-      <span>${fixed ? 'Was extra' : 'Extra'} <b class="positive">${delta(extraAmount)}</b></span></div><span>Net <b>${delta(batchTotal - total)}</b></span></div>
+      <div class="rows"></div>
     </div>
-    ${pager(items.length)}
-    <p class="hint">${icon('expand')} Select an award to inspect source lines. ${!fixed && balanced && count ? 'The totals match because missing and extra payments cancel out.' : ''}</p>
   </section>`;
   return html;
 }
@@ -205,7 +308,8 @@ workspace.addEventListener('toggle', event => {
     status === 'duplicate' ? 'Each directory entry creates another transfer for the same award.' : 'One directory entry produces one transfer.';
   detail.querySelector('.evidence').innerHTML = `<div><b>awards.csv · line ${award.line}</b>${reason}</div>
     <div><b>directory.csv → original batch</b>${matches.map((m, i) => `<div>Line ${m.line} · ${esc(m.payout_alias)} → line ${outputs[i].line}</div>`).join('') || 'No matching line'}</div>
-    ${approval ? `<div><b>approvals.csv · line ${approval.line}</b>${esc(approval.reference)} → ${esc(approval.approved_alias)}</div>` : ''}`;
+    ${approval ? `<div><b>approvals.csv · line ${approval.line}</b>${esc(approval.reference)} → ${esc(approval.approved_alias)}</div>` : ''}
+    ${detail.dataset.located ? button('verify', icon('back') + 'Back to results', 'link') : ''}`;
 }, true);
 
 function modal(titleText, content) {
@@ -213,11 +317,15 @@ function modal(titleText, content) {
   if (!dialog.open) dialog.showModal();
 }
 
-function importer() {
+dialog.addEventListener('close', () => {
+  if (!dialog.open) dialog.replaceChildren();
+});
+
+function importer(focus) {
   const desc = { awards: 'Award ID, winner and amount', directory: 'Winner and payout alias', approvals: 'Only for missing or repeated matches' };
   modal('Import CSV files', `<p>Select awards and directory first. Changing either clears approvals and earlier results. Your files stay on this device.</p>
     ${sources.map((kind, i) => `<div class="source">
-      <div><b>${i + 1}. ${kind}.csv</b><p>${esc(state.files[kind] || desc[kind])}</p>
+      <div><b>${i + 1}. ${kind}.csv</b><p>${esc(state.files[kind] || desc[kind])}${state.files[kind] && state.data[kind] ? ` <strong class="good">· ${state.data[kind].length} rows</strong>` : ''}</p>
       <code>${sample[kind].split('\n')[0]}</code></div>
       <label class="outline">${state.loading && !state.report ? 'Reading…' : 'Choose file'}<input class="sr" type="file" aria-label="Choose ${kind} CSV" data-kind="${kind}" accept=".csv,text/csv" ${(state.loading && !state.report) || (kind === 'approvals' && (state.sample || !state.report)) ? 'disabled' : ''}></label>
       ${state.errors[kind] ? failure(state.errors[kind]) : ''}</div>`).join('')}
@@ -226,6 +334,11 @@ function importer() {
     <details class="examples"><summary>Download example CSVs</summary><div>${[...sources, 'correct', 'naive', 'swapped'].map(k => button('example-' + k, k + '.csv', 'link')).join('')}</div></details>
     <div class="dialog-foot">${button('reset', 'Reset to sample', 'plain')}
     <button class="primary" data-action="close" ${!state.report || state.sample || state.loading ? 'disabled' : ''}>View reconciliation ${icon('arrow')}</button></div>`);
+  if (focus) {
+    const next = state.errors[focus] ? focus : sources.find(kind =>
+      !state.data[kind] && (kind !== 'approvals' || (state.report && !state.fixed)));
+    dialog.querySelector(next ? `[data-kind="${next}"]` : state.error ? '.dialog-title button' : '.dialog-foot .primary').focus();
+  }
 }
 
 function reviewApprovals() {
@@ -234,20 +347,26 @@ function reviewApprovals() {
   const approvals = data.approvals || [];
   const index = new Map(approvals.map(row => [row.winner_id, row]));
   let error = '';
-  try { Core.repair(report, approvals); } catch (e) { error = e.message; }
+  try { Core.checkApprovals(report, approvals); } catch (e) { error = e.message; }
   modal('Review approvals', `<p>${state.sample ? 'Synthetic approvals for this example.' : 'Check each approval against its source.'} One approval applies to all awards for that winner.</p>
+    <div class="list-tools"></div>
     <div class="approval-list">
       <div class="approval head"><span>Winner</span><span>Directory aliases</span><span>Approved</span><span>Reference</span></div>
-      ${Array.from(byWinner, ([winner, matches]) => {
-        const approval = index.get(winner);
-        return `<div class="approval"><b>${esc(winner)}</b><span>${matches.map(m => esc(m.payout_alias)).join('<br>') || 'Missing'}</span>
-          <strong>${esc(approval?.approved_alias || '—')}</strong><span>${esc(approval?.reference || '—')}</span></div>`;
-      }).join('')}
+      <div class="rows"></div>
     </div>
     ${error ? failure(error) : ''}
-    <p class="fine">The file supplies the trusted aliases. False Balance checks consistency but cannot authenticate the approvals or confirm who owns an alias. No money moves.</p>
+    <p class="fine">Check approval references independently. File checks cannot confirm who owns an alias. No money moves.</p>
     <div class="dialog-foot">${button('close', 'Cancel', 'plain')}
-    ${error ? button('import', 'Load approvals', 'primary') : button('apply', 'Apply approvals ' + icon('arrow'), 'primary')}</div>`);
+    ${error ? button('import', 'Load approvals', 'primary') : button('apply', (byWinner.size > pageSize ? `Apply all ${byWinner.size} approvals ` : 'Apply approvals ') + icon('arrow'), 'primary')}</div>`);
+  mountList(dialog, [...byWinner], ([winner, matches]) => {
+    const approval = index.get(winner);
+    return `<div class="approval"><b>${esc(winner)}</b><span>${matches.map(m => esc(m.payout_alias)).join('<br>') || 'Missing'}</span>
+      <strong>${esc(approval?.approved_alias || '—')}</strong><span>${esc(approval?.reference || '—')}</span></div>`;
+  }, ([winner, matches], query) => {
+    const approval = index.get(winner);
+    return [winner, approval?.approved_alias, approval?.reference].some(v => v?.toLowerCase().includes(query)) ||
+      matches.some(m => m.payout_alias.toLowerCase().includes(query));
+  }, 'Find winner, alias or reference');
 }
 
 async function loadFile(kind, file) {
@@ -256,7 +375,7 @@ async function loadFile(kind, file) {
   const id = ++request;
   const batch = kind === 'batch';
   if (batch) {
-    state.review = null;
+    state.review = state.uploaded = null;
   } else {
     if (state.sample) state = { sample: false, files: {}, errors: {}, data: {} };
     if (kind !== 'approvals') {
@@ -269,12 +388,14 @@ async function loadFile(kind, file) {
     state.files[kind] = file.name;
     simulation = experiment = null;
     tab = 'reconcile';
-    state.report = state.fixed = state.review = state.error = null;
+    state.report = state.fixed = state.review = state.uploaded = state.error = null;
   }
   state.loading = true;
-  page = 0;
-  render();
-  if (!batch) importer();
+  if (batch) render();
+  else {
+    workspace.innerHTML = '<p role="status">Reading file…</p>';
+    for (const control of dialog.querySelectorAll('input, .dialog-foot .primary')) control.disabled = true;
+  }
   try {
     if (file.size > 4 * 1024 * 1024) throw Error('File exceeds the 4 MiB limit.');
     const bytes = await file.arrayBuffer();
@@ -282,7 +403,7 @@ async function loadFile(kind, file) {
     let text;
     try { text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes); }
     catch { throw Error('Invalid UTF-8. Save this file as UTF-8 CSV.'); }
-    if (batch) inspect(text, file.name);
+    if (batch) inspect(text, file.name, 'Uploaded file');
     else state.data[kind] = CSV.parse(kind, text);
   } catch (e) {
     if (id !== request) return;
@@ -290,15 +411,14 @@ async function loadFile(kind, file) {
     else state.errors[kind] = e.message.startsWith(kind + '.csv') ? e.message : kind + '.csv · ' + e.message;
   }
   state.loading = false;
-  if (!batch) {
-    rebuild();
-    if (dialog.open) importer();
-  }
+  if (batch) state.uploaded = state.review;
+  else rebuild();
   render();
+  if (!batch && dialog.open) importer(kind);
+  if (batch && tab === 'verify' && !dialog.open) focusResult();
 }
 
-function inspect(text, name) {
-  page = 0;
+function inspect(text, name, source = 'Test copy') {
   let result;
   try {
     result = Core.verify(state.fixed, text);
@@ -306,7 +426,7 @@ function inspect(text, name) {
     state.review = { error: e.message, name };
     return;
   }
-  state.review = { ...result, name };
+  state.review = { ...result, name, source };
   announce(result.ok ? 'Batch matches.' : 'Differences found.');
 }
 
@@ -319,7 +439,7 @@ function sourceDownloads() {
 
 function findPanel() {
   if (!state.data.awards) return `<div class="empty"><h2>Choose an awards CSV to search for a hidden imbalance.</h2>${button('import', 'Import CSV')}</div>`;
-  experiment = Cases.find(state.data.awards);
+  experiment ||= Cases.find(state.data.awards);
   const {winners, scanned, distinct, missing, duplicated, cents} = experiment;
   const explain = `We kept every winner’s awards together. We checked all ${winners} winners individually and paired the first ${scanned} of ${distinct} distinct combinations of award count and total. Larger groups were not searched.`;
   const side = (label, group, cls) => `<div><small>${label}</small>
@@ -337,13 +457,40 @@ function findPanel() {
 function chooseSwap() {
   const rows = state.fixed.rows;
   const next = rows.findIndex(row => row.payout_alias !== rows[0].payout_alias);
-  const select = (label, selected) => `<label>${label}<select aria-label="${label}">
-    ${rows.map((r, i) => `<option value="${i}" ${i === selected ? 'selected' : ''}>${esc(r.award_id)} · ${esc(r.winner_id)} → ${esc(r.payout_alias)}</option>`).join('')}
-    </select></label>`;
+  const limit = 50;
+  const long = rows.length > limit;
   modal('Swap any two destinations', `<p>Only a copy of the approved batch changes. Award IDs, winners and amounts stay fixed.</p>
-    <div class="choices">${select('First award', 0)}${select('Second award', next)}</div>
+    <div class="choices">${['First award', 'Second award'].map(label => `<div>
+      <b>${label}</b>${long ? `<input type="search" aria-label="Search ${label.toLowerCase()}" placeholder="Find award, winner or alias">` : ''}
+      <select aria-label="${label}"></select><small role="status"></small></div>`).join('')}</div>
     <p id="swap-message" role="alert"></p>
     <div class="dialog-foot">${button('close', 'Cancel', 'plain')}${button('run-swap', 'Test the swap', 'primary')}</div>`);
+  const selects = [...dialog.querySelectorAll('select')];
+  selects.forEach((select, side) => {
+    const input = select.parentElement.querySelector('input');
+    const update = () => {
+      const query = input?.value.trim() || '';
+      const selected = query ? rows.findIndex(r => r.award_id === query) : side ? next : 0;
+      const indices = [];
+      const lower = query.toLowerCase();
+      for (let i = 0; i < rows.length && indices.length < limit; i++) {
+        if (!query || matchRow(rows[i], lower)) indices.push(i);
+      }
+      if (selected !== -1 && !indices.includes(selected)) indices.unshift(selected);
+      select.innerHTML = indices.map(i => {
+        const r = rows[i];
+        return `<option value="${i}" ${i === selected ? 'selected' : ''}>${esc(r.award_id)} · ${esc(r.winner_id)} → ${esc(r.payout_alias)}</option>`;
+      }).join('');
+      select.disabled = !indices.length;
+      select.nextElementSibling.textContent = !indices.length ? 'No matching awards.' :
+        long && indices.length >= limit ? 'Showing a selection. Enter the exact award ID to jump to it.' : '';
+      dialog.querySelector('[data-action="run-swap"]').disabled = selects.some(s => s.disabled);
+      dialog.querySelector('#swap-message').textContent = '';
+    };
+    if (long) input.oninput = update;
+    select.onchange = () => dialog.querySelector('#swap-message').textContent = '';
+    update();
+  });
 }
 
 function checks(review) {
@@ -359,37 +506,57 @@ function verification() {
     <p>A trusted list of awards and destinations is needed to check another file.</p>
     ${state.report && (state.report.missing || state.report.duplicated) && !state.errors.approvals ?
       button('review', 'Review approvals', 'primary') : button('import', 'Import CSV', 'primary')}</section>`;
-  if (!state.review && !state.loading) inspect(fixed.csv, 'Generated preview · batch.csv');
+  if (!state.review && !state.loading) inspect(fixed.csv, 'batch.csv', 'Approved preview');
   const result = state.review;
   const canSwap = fixed.rows.some(row => row.payout_alias !== fixed.rows[0].payout_alias);
   let html = top + `<section class="verify-tools">
     <label id="drop">${icon('upload')}<strong>Choose or drop a batch CSV</strong>
       <small>Checked against your source files · 4 MiB max</small><input type="file" class="sr" data-kind="batch" accept=".csv,text/csv"></label>
-    <div><h2>Check a copy</h2><p>Choose your saved CSV to check the actual file. The preview and test copy stay in memory.</p>
-    <div class="buttons">${state.sample === 'six' ? button('swap', icon('swap') + 'Swap two destinations') : ''}
+    <div><h2>Test the approved batch</h2><p>Try a change on a copy. Drop your saved CSV to check the actual file.</p>
+    <div class="buttons">${state.sample === 'six' ? button('swap', icon('swap') + 'Swap two destinations', 'primary') : ''}
     ${canSwap ? button('choose-swap', 'Pick a pair') : ''}
     ${state.sample === 'nea' ? button('reports', 'Compare NEA reports', 'primary') : ''}
-    ${button('restore', icon('reset') + 'Restore &amp; recheck', 'plain')}</div></div></section>`;
+    ${button('restore', icon('reset') + 'Recheck approved CSV', 'plain')}</div></div></section>`;
+  if (state.uploaded && result !== state.uploaded) {
+    html += `<div class="uploaded">Previous upload · ${esc(state.uploaded.name)}
+      ${button('uploaded', 'View uploaded result ' + icon('arrow'), 'link')}</div>`;
+  }
   if (state.loading) return html + '<p role="status">Reading file…</p>';
   if (result.error) return html + failure(result.name + ' · ' + result.error);
-  const ids = new Set(result.rows.map(r => r.award_id));
-  const records = result.ok ? result.rows : result.issues;
   html += `<section class="review-result">
-    <div class="decision ${result.ok ? 'pass' : 'hold'}"><div><b>${icon(result.ok ? 'check' : 'error')}${result.ok ? 'PASS' : 'REJECT'}</b>
+    <div class="decision ${result.ok ? 'pass' : 'hold'}"><div><b>${icon(result.ok ? 'check' : 'error')}${result.ok ? 'PASS' : 'REJECT'} · ${result.source.toUpperCase()}</b>
       <strong>${esc(result.name)}</strong></div>
-      <strong>${result.rows.length} rows · ${money(result.total)} · ${ids.size} unique award IDs</strong>
+      <strong>${result.rows.length} rows · ${money(result.total)} · ${result.uniqueIds} unique award IDs</strong>
     </div>
     ${checks(result)}
     ${result.reportCopy ? '<p class="report-note">NEA, Arts Education · PDF page 40. Comparing amounts by position with the same synthetic IDs and aliases. A document difference does not establish a payment error.</p>' : ''}
     <div class="result-body"><h2>${result.ok ? 'Every award and destination matches' : `${result.issues.length} difference${result.issues.length === 1 ? '' : 's'} found`}</h2>
-    ${records.slice(page * pageSize, (page + 1) * pageSize).map(r =>
-      `<div class="line"><b>${esc(r.award_id)}</b><span>${r.line ? 'Line ' + r.line : 'Absent'}</span><span>${result.ok ?
-        esc(r.winner_id) + ' · ' + money(r.amount_usd) + ' → ' + esc(r.payout_alias) : esc(r.reason)}</span></div>`).join('')}
-    ${pager(records.length)}</div></section>
+    <div class="list-tools"></div><div class="rows"></div></div></section>
     ${result.reportCopy ? `<div class="comparison">${button('comparison', icon('download') + 'Comparison CSV · test only')}
       <p>Run verify.py with the three NEA source files and this comparison CSV to reproduce the mismatch. The original batch.csv still passes.</p></div>` :
       '<p class="hint">For a second implementation, run verify.py against the downloaded file and the three original CSVs. A match cannot prove account ownership.</p>'}`;
   return html;
+}
+
+function mountResult() {
+  const result = state.review;
+  const known = result.ok ? null : new Map(state.fixed.rows.map((row, i) => [row.award_id, i]));
+  mountList(workspace.querySelector('.result-body'), result.ok ? result.rows : result.issues, (r, i) => {
+    const index = known?.get(r.award_id);
+    const id = index === undefined ? esc(r.award_id) :
+      `<button class="link" data-action="locate" data-issue="${i}" data-index="${index}" aria-label="Trace ${esc(r.award_id)}">${esc(r.award_id)} ${icon('expand')}</button>`;
+    return `<div class="line"><b>${id}</b><span>${r.line ? 'Line ' + r.line : 'Absent'}</span><span>${result.ok ?
+      esc(r.winner_id) + ' · ' + money(r.amount_usd) + ' → ' + esc(r.payout_alias) : esc(r.reason)}</span></div>`;
+  }, (r, query) => matchRow(r, query) || r.reason?.toLowerCase().includes(query),
+    result.ok ? 'Find award, winner or alias' : 'Find award or issue', result.cursor);
+}
+
+function focusResult() {
+  const result = workspace.querySelector('.review-result, .alert');
+  result.tabIndex = -1;
+  result.focus({ preventScroll: true });
+  const rect = result.getBoundingClientRect();
+  if (rect.top < 0 || rect.top + Math.min(rect.height, 380) > innerHeight) result.scrollIntoView();
 }
 
 function experiments() {
@@ -444,11 +611,20 @@ document.addEventListener('change', event => {
   if (input.dataset.kind) loadFile(input.dataset.kind, input.files[0]);
 });
 workspace.addEventListener('dragover', event => {
-  if (event.target.closest('#drop')) event.preventDefault();
+  const zone = event.target.closest('#drop');
+  if (zone) {
+    event.preventDefault();
+    zone.classList.add('over');
+  }
+});
+workspace.addEventListener('dragleave', event => {
+  const zone = event.target.closest('#drop');
+  if (zone && !zone.contains(event.relatedTarget)) zone.classList.remove('over');
 });
 workspace.addEventListener('drop', event => {
   if (event.target.closest('#drop')) {
     event.preventDefault();
+    event.target.closest('#drop').classList.remove('over');
     loadFile('batch', event.dataTransfer.files[0]);
   }
 });
@@ -491,7 +667,6 @@ document.addEventListener('click', event => {
     case 'return':
       simulation = null;
       filter = state.sample === 'nea';
-      page = 0;
       show('reconcile');
       break;
     case 'experiments':
@@ -503,17 +678,6 @@ document.addEventListener('click', event => {
     case 'verify':
       show(action);
       break;
-    case 'all':
-    case 'exceptions':
-      filter = action === 'exceptions';
-      page = 0;
-      render();
-      break;
-    case 'prev':
-    case 'next':
-      page += action === 'prev' ? -1 : 1;
-      show(tab);
-      break;
     case 'import':
       importer();
       break;
@@ -524,22 +688,30 @@ document.addEventListener('click', event => {
       reviewApprovals();
       break;
     case 'apply':
-      apply();
+      try { apply(); }
+      catch (error) {
+        state.error = error.message;
+        dialog.close();
+        show('reconcile');
+        break;
+      }
       dialog.close();
       filter = state.sample === 'nea';
-      page = 0;
-      show('reconcile');
+      show(tab === 'reconcile' ? 'reconcile' : 'verify');
       announce('Approvals applied. All awards verified.');
       break;
     case 'undo':
       announce('');
       request++;
       state.loading = false;
-      state.fixed = state.review = null;
+      state.fixed = state.review = state.uploaded = null;
       show('reconcile');
       break;
     case 'download':
       save('batch.csv', state.fixed.csv);
+      workspace.querySelector('.actions span').innerHTML = icon('check') + 'Open Verify CSV to check the file you saved.';
+      workspace.querySelector('.actions [data-action="verify"]').className = 'primary';
+      announce('Download requested. Open Verify CSV to check the saved file.');
       break;
     case 'audit':
       save('audit.json', JSON.stringify(Core.audit(state.report, state.fixed), null, 2));
@@ -557,6 +729,24 @@ document.addEventListener('click', event => {
       dialog.close();
       inspect(text, 'Swapped copy · ' + first + ' ↔ ' + second);
       show('verify');
+      focusResult();
+      break;
+    }
+    case 'uploaded':
+      state.review = state.uploaded;
+      announce('');
+      show('verify');
+      focusResult();
+      break;
+    case 'locate': {
+      const { index, issue } = event.target.closest('button').dataset;
+      state.review.cursor = {
+        issue,
+        query: workspace.querySelector('[type="search"]')?.value,
+        startPage: workspace.querySelector('.pager input')?.valueAsNumber || 1
+      };
+      filter = false;
+      show('reconcile', Number(index));
       break;
     }
     case 'comparison':
@@ -568,14 +758,16 @@ document.addEventListener('click', event => {
       inspect(Cases.revision(state.fixed, NEA.updated), 'NEA · updated.pdf vs 01.24.24.pdf');
       state.review.reportCopy = true;
       show('verify');
+      focusResult();
       break;
     case 'swap':
     case 'restore':
       request++;
       state.loading = false;
       if (action === 'swap') inspect(Core.swap(state.fixed), 'Swapped copy · A05 ↔ A06');
-      else inspect(state.fixed.csv, 'Generated preview · batch.csv');
+      else inspect(state.fixed.csv, 'batch.csv', 'Approved preview');
       show('verify');
+      focusResult();
       break;
   }
 });

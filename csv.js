@@ -54,14 +54,15 @@
     if (/^[\p{Default_Ignorable_Code_Point}\u2800]/u.test(value)) fail(key + ' must start with a visible character.');
     if (/\p{Bidi_Control}/u.test(value)) fail(key + ' contains a bidirectional control character.');
     if (/^[=+@-]/.test(value)) fail(key + ' cannot start with =, +, - or @.');
-    if (value.length > 256 || [...value].length > 128) fail(key + ' exceeds 128 characters.');
+    if (value.length > 128 && (value.length > 256 || [...value].length > 128)) fail(key + ' exceeds 128 characters.');
     return value;
   }
 
   function parse(kind, text) {
     const schema = columns[kind];
     const limit = kind === 'batch' ? 20000 : 5000;
-    if (text.length > 4194304 || new TextEncoder().encode(text).length > 4194304) {
+    // One UTF-16 code unit needs at most three UTF-8 bytes.
+    if (text.length > 4194304 || (text.length * 3 > 4194304 && new TextEncoder().encode(text).length > 4194304)) {
       throw new Error(kind + '.csv exceeds 4 MiB.');
     }
     const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/, limit + 3);
