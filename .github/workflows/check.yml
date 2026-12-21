@@ -1,0 +1,23 @@
+name: Reproduce the evidence
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: node --test
+      - run: node judge.js
+      - run: python tools/stress.py
+      - run: node build.js
+      - run: git diff --exit-code -- False-Balance.html
