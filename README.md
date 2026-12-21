@@ -4,9 +4,9 @@
 
 Six awards. Six transfers. $500 on both sides. Who got left out?
 
-[**Download the standalone HTML**](https://github.com/kanzaler123/False-Balance/releases/latest/download/False-Balance.html) · [**Download the complete ZIP**](https://github.com/kanzaler123/False-Balance/archive/refs/heads/main.zip) · [Example files](examples/)
+[**Try it in your browser**](https://kanzaler123.github.io/False-Balance/) · [**Watch 59 seconds**](https://kanzaler123.github.io/False-Balance/walkthrough.mp4) · [**Open 1,288 grants**](https://kanzaler123.github.io/False-Balance/?case=nea) · [**Download the standalone HTML**](https://github.com/kanzaler123/False-Balance/releases/latest/download/False-Balance.html) · [**Complete ZIP**](https://github.com/kanzaler123/False-Balance/releases/latest/download/False-Balance.zip)
 
-Save `False-Balance.html` and open it in a modern browser. If your browser shows the source, use **Save link as** or extract the ZIP and double-click `index.html`. The whole demo works offline. No install, account, API key or payment connection.
+The live page loads static files. Reviews run in your browser. For offline use, save `False-Balance.html` and open it in a modern browser. If your browser shows the source, use **Save link as** or extract the ZIP and double-click `index.html`. The whole demo works offline. No install, account, API key or payment connection.
 
 ![The six original awards traced to six transfers. A01 and A04 have no transfer while A02 and A03 each branch into two.](preview.png)
 
@@ -19,14 +19,28 @@ Save `False-Balance.html` and open it in a modern browser. If your browser shows
 
 **What a pass means.** The batch agrees with the supplied awards, directory and approvals. The tool cannot authenticate approvals, confirm that an alias belongs to a winner, detect a consistently wrong source, or confirm a bank transfer. All examples are synthetic. No payments are made.
 
-## Two reproducible experiments
+## One command to challenge the result
 
-| Change | Cases | Pass simple checks | Still wrong |
-| --- | ---: | ---: | ---: |
-| Give each winner 0, 1 or 2 directory matches | 729 | 7 | 6 |
-| Permute all six approved destinations | 720 | 720 | 719 |
+Run `node judge.js` from the repository root. [judge.js](judge.js) generates each CSV and sends only its contents to a [Python checker](check_experiments.py). Python writes and rereads each file, independently builds the ledger from the source CSVs and reports affected IDs. Both implementations must match the expected result in every case. A mismatch makes the command fail.
 
-The first experiment keeps the row count and total fixed. The original pattern is `0 2 2 0 1 1`. Only `1 1 1 1 1 1` has the correct multiplicity for every award. The second keeps every award ID, winner and amount intact. Each permutation goes through CSV serialization and row-level verification. Only the original mapping succeeds. These counts describe the six-row example only. They give no estimate of real payout error rates.
+| Experiment | Cases | Count and sum pass | Award ledger passes | JS full pass | Python full pass |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Zero, one or two directory rows per winner | 729 | 7 | 1 | 1 | 1 |
+| Permute six destinations | 720 | 720 | 720 | 1 | 1 |
+| Reorder six correct rows | 720 | 720 | 720 | 720 | 720 |
+
+The award ledger checks every award ID exactly once, with the right winner and amount. Full verification adds the destination. All 2,169 verdicts agreed, including one header-only file rejected by both parsers. The other 2,168 cases also agreed on the affected IDs. The three groups share a valid original. These experiments describe this six-award sample only. They do not estimate real error rates.
+
+## Beyond the six-row example
+
+Use the case selector beside the page title. Both additional cases offer **Get source CSVs** for independent review.
+
+- [**Code Olympics**](https://kanzaler123.github.io/False-Balance/?case=cup) uses the [published prize structure](https://codeolympics.com/winter-2026/brief/#prizes) and fictional teams. Five awards total $2,000. Team-C earns a $300 gold and the $800 overall prize. Deduplicating winners would erase a legitimate award.
+- [**NEA**](https://kanzaler123.github.io/False-Balance/?case=nea) uses all 1,288 recommended amounts in the [January 2024 discipline report](https://www.arts.gov/sites/default/files/FY24-RoundOne-DisciplineListReport-01.24.24.pdf), totaling $32,223,055. The app discovers an equal-sum pair of pairs, $10,000 + $75,000 and $20,000 + $65,000. It injects missing and duplicate matches using **synthetic IDs, aliases and approvals**. Nothing here shows a real transfer or a recipient error.
+- **A real document difference.** In the NEA case, apply approvals, then open **Verify CSV → Compare NEA reports**. The two published amount sequences differ at position 299. Download **Comparison CSV · test only** to reproduce the failure in Python. The approved batch still passes. The January announcement's table gives $60,000 and the [other PDF](https://www.arts.gov/sites/default/files/FY24-RoundOne-DisciplineListReport-updated.pdf) gives $50,000. This comparison uses position within category, with the same synthetic identifiers. [Rebuild both extracts and check the 20 subtotals](NEA.md).
+- **Your awards.** Load an awards CSV, then open **Experiments**. The search groups every winner's awards together and matches groups by both count and cents. It checks all single winners, then pairs among the first 400 distinct count/amount combinations. Selecting a result creates an isolated synthetic directory. Finding nothing does not certify a batch. Once a batch is approved, **Pick a pair** lets you swap any two distinct aliases on a copy.
+
+For a larger independent control, `python tools/stress.py` generates 1,000 awards for 640 synthetic winners. The Python CLI must accept both valid orders and identify the affected IDs for each of five injected errors. [Reproduce the seven scenarios](tools/STRESS.md).
 
 ## Review another batch
 
@@ -40,7 +54,7 @@ Open **Import CSV** to download examples or load the first two files. Load appro
 | [batch.csv](examples/correct.csv) | `award_id,winner_id,amount_usd,payout_alias` | Exactly one row per original award. Row order is irrelevant to verification. |
 
 - Use UTF-8 with optional BOM, LF or CRLF, and a header containing each expected column once in any order. Quote commas and double embedded quotes. Each record occupies one physical line. No blank rows. Only approvals may contain just the header.
-- IDs, aliases and references are exact, case-sensitive strings of 1–128 Unicode code points. Preserve leading zeros. Control characters, outer whitespace and leading `=`, `+`, `-` or `@` are rejected. Import identifiers as text in spreadsheet software.
+- IDs, aliases and references are exact, case-sensitive strings of 1–128 Unicode code points. Preserve leading zeros. Control characters, outer whitespace, bidirectional controls, initial Unicode default-ignorable characters or braille blanks, and leading `=`, `+`, `-` or `@` are rejected. Import identifiers as text in spreadsheet software.
 - Use unsigned USD from `0` through `999999999.99`, with up to two decimal places. Calculations use integer cents. Output uses two decimals in award order.
 - Limit each file to 4 MiB, each source to 5,000 data rows and the join or candidate to 20,000 rows. The join size is checked before it expands. Exhaustive experiments run only on the built-in sample.
 - The browser holds inputs in memory. Reset clears them. Downloaded files remain on your device. Treat the audit as sensitive because it includes aliases, line numbers and approval references. Its monetary values are in cents, including `amount_usd`.
@@ -63,6 +77,8 @@ Use `python3` where needed. Substitute the actual downloaded `batch.csv` for the
 git clone https://github.com/kanzaler123/False-Balance.git
 cd False-Balance
 node --test
+node judge.js
+python tools/stress.py
 node build.js
 ```
 
@@ -74,8 +90,8 @@ Open `index.html` directly for the source version or `False-Balance.html` for th
 
 ### Local acceptance
 
-All 19 tests passed with Node.js 24.18.0 and Python 3.12.9 on Windows. An offline Chrome 159 run exercised the standalone file at widths of 320, 375, 390, 768, 1024 and 1366 CSS pixels. It covered the approval and undo path, a real CSV download checked by Python, audit JSON, candidate upload and drop, swap and recovery, all seven simulations, pagination and invalid replacement files. The run recorded no HTTP requests or browser console errors. These were browser viewport checks on a desktop, with synthetic data.
+[Recheck Windows and Linux runs](https://github.com/kanzaler123/False-Balance/actions/workflows/check.yml). All 26 tests passed with Node.js 24.18.0 and Python 3.12.9 on Windows. An offline Chrome 159 run exercised the standalone file at widths of 320, 375, 390, 768, 1024 and 1366 CSS pixels. It covered the approval and undo path, a real CSV download checked by Python, audit JSON, candidate upload and drop, swap and recovery, all seven simulations, pagination and invalid replacement files. The run recorded no HTTP requests or browser console errors. These were desktop browser viewport checks. Both extra cases also passed when their three original CSVs and actual browser download were checked by Python.
 
 ## AI assistance
 
-OpenAI Codex and parallel coding agents helped refine the examples, implement the interface and both verification paths, write the tests and documentation, and run local checks. The application itself uses no AI service.
+OpenAI Codex and parallel coding agents helped refine the examples, implement the interface and both verification paths, write the tests and documentation, and run local checks. The separate agy coding assistant produced the seeded stress suite and its notes. The walkthrough uses edited captures of the running app with captions and a pointer. The application itself uses no AI service.
